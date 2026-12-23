@@ -1,0 +1,8 @@
+//! Line 484 of upstream's docs/REFERENCE.md at 3237c149; our code.
+pub struct Guard<T>(*const T);
+fn helper<T>() {}
+unsafe impl<#[may_dangle] T> Drop for Guard<T> {
+    fn drop(&mut self) {
+        helper::<T>()
+    }
+}

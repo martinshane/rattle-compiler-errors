@@ -1,0 +1,8 @@
+from Prim.Native.Nat use ◌<◌
+from Rattle.causes.types use Nothing, One, d220-Held
+from RattleGenerated.Prelude use ⊤
+
+-- Every number in `held` is below 10, as `Small`'s invariant says.
+abbrev pub AllSmall : d220-Held → Type 0
+AllSmall (One small) = small.value < 10
+AllSmall Nothing = ⊤

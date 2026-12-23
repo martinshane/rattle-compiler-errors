@@ -1,0 +1,7 @@
+//! Line 494 of upstream's docs/REFERENCE.md at 3237c149; our code.
+pub struct Linear;
+pub fn case(it: Linear) {
+    let _future = async move {
+        let Linear = it;
+    };
+}

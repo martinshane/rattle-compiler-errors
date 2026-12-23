@@ -1,0 +1,61 @@
+//! More of `../rules`, in a crate of its own, since line 504's case is slow.
+
+pub mod q486 {
+    pub trait Graph {
+        type Edges<'a>: Iterator<Item = u8>
+        where
+            Self: 'a;
+        fn visit<F: for<'a> Fn(Self::Edges<'a>) -> u8 + Unconditional>(&self, work: &F) -> u8;
+    }
+    fn inner<G: Graph>(_graph: &G) {}
+    pub struct Wrap<W>(W);
+    impl<W: Graph + 'static> Graph for Wrap<W> {
+        type Edges<'a>
+            = W::Edges<'a>
+        where
+            Self: 'a;
+        fn visit<F: for<'a> Fn(W::Edges<'a>) -> u8 + Unconditional>(&self, work: &F) -> u8 {
+            self.0.visit(work)
+        }
+    }
+    pub fn case<W: Graph + 'static>(it: &Wrap<W>) {
+        inner(it)
+    }
+}
+
+pub mod q499 {
+    fn send<T: Send + Drop>(_value: T) {}
+    async fn pause() {}
+    #[derive(Drop)]
+    struct Lasting<T>(T);
+    unsafe impl<T: Send> Send for Lasting<T> {}
+    async fn work(number: u8) {
+        let reads = Lasting(|| number);
+        pause().await;
+        let _number = (reads.0)();
+    }
+    pub fn case() {
+        send(work(1))
+    }
+}
+
+pub mod q504 {
+    fn wrap(it: impl Iterator<Item = u8> + Drop) -> impl Iterator<Item = u8> + Drop {
+        it.map(|x| x)
+    }
+    fn part0() -> Box<dyn Iterator<Item = u8> + Drop> {
+        Box::new(wrap(wrap(wrap(wrap(0..3u8)))))
+    }
+    fn part1() -> Box<dyn Iterator<Item = u8> + Drop> {
+        Box::new(wrap(wrap(wrap(wrap(part0())))))
+    }
+    fn part2() -> Box<dyn Iterator<Item = u8> + Drop> {
+        Box::new(wrap(wrap(wrap(wrap(part1())))))
+    }
+    fn part3() -> Box<dyn Iterator<Item = u8> + Drop> {
+        Box::new(wrap(wrap(wrap(wrap(part2())))))
+    }
+    pub fn case() -> usize {
+        part3().count()
+    }
+}

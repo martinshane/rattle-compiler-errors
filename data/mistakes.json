@@ -1,0 +1,248 @@
+{
+ "M01": {
+  "limit": "A tuple in a `let` needs its type written out.",
+  "says": "",
+  "file": "specs/Lib.antt",
+  "error": "a tuple or record literal needs a type here"
+ },
+ "M02": {
+  "limit": "Each clause takes the same number of patterns, also where one branch's type is itself a function, such as `x ≢ y`.",
+  "says": "return a λ for the extra argument",
+  "file": "specs/Lib.antt",
+  "error": "the clauses have different numbers of patterns"
+ },
+ "M03": {
+  "limit": "A clause doesn't repeat the level parameters of its signature.",
+  "says": "",
+  "file": "specs/Lib.antt",
+  "error": "is a level parameter here, in scope already: nothing binds it again"
+ },
+ "M04": {
+  "limit": "An imported name can't be defined again in the same module.",
+  "says": "import it under another name",
+  "file": "specs/Lib.antt",
+  "error": "is already a name of this module (a `use` line brings it)"
+ },
+ "M05": {
+  "limit": "A `pub` import can't rename a generated constructor of two or more fields.",
+  "says": "rename it in a private import",
+  "file": "specs/Lib.antt",
+  "error": "a constructor can be passed on only under its declared name"
+ },
+ "M06": {
+  "limit": "An argument of which the lemma's statement reads only a part can't be inferred.",
+  "says": "give that argument by name",
+  "file": "specs/Lib.antt",
+  "error": "component of the implicit argument"
+ },
+ "M07": {
+  "limit": "Implicit arguments that are given by name come in the order of the declaration.",
+  "says": "",
+  "file": "specs/Lib.antt",
+  "error": "no implicit argument `..` is expected here"
+ },
+ "M08": {
+  "limit": "The first `{..}` after a name is a level, if its signature has a level parameter.",
+  "says": "give the argument by name",
+  "file": "specs/Lib.antt",
+  "error": "is not a level; an implicit argument is given by name"
+ },
+ "M09": {
+  "limit": "A list in brackets needs `◌∷◌` and `[]` in scope.",
+  "says": "",
+  "file": "specs/Lib.antt",
+  "error": "(note: `[ a, b ]` stands for `a ∷ b ∷ []`)"
+ },
+ "M10": {
+  "limit": "`[]` alone doesn't say of what it is a list.",
+  "says": "bind it with its type",
+  "file": "specs/Lib.antt",
+  "error": "can't infer the implicit argument"
+ },
+ "M11": {
+  "limit": "A contract can't name an item of a module below `specs` as `specs.Module.item`.",
+  "says": "import it in a `ghost` block",
+  "file": "src/lib.rt",
+  "error": "module `..specs` has no `..` that can be named from here"
+ },
+ "M12": {
+  "limit": "A struct's model constructor is a λ that names the fields in order.",
+  "says": "",
+  "file": "src/lib.rt",
+  "error": "a model's λ must list named fields in order"
+ },
+ "M13": {
+  "limit": "`data` is a word of the proof language, so it can't name a parameter of a function that is proved.",
+  "says": "",
+  "file": "src/lib.rt",
+  "error": "found `data`"
+ },
+ "M14": {
+  "limit": "The facts that a proof can use are named after the code. When a function is called more than once, the calls' names have numbers or the names of variables.",
+  "says": "the error lists the names; if yours was there before, the code or a contract has changed",
+  "file": "proofs/Lib.antt",
+  "error": "record `..-known-..` has no field"
+ },
+ "M15": {
+  "limit": "An argument that the statement no longer mentions once it is computed can't be inferred.",
+  "says": "give that argument by name",
+  "file": "specs/Lib.antt",
+  "error": "can't infer the implicit argument"
+ },
+ "M16": {
+  "limit": "An equation between two numerals doesn't say of what type they are.",
+  "says": "",
+  "file": "specs/Lib.antt",
+  "error": "takes its meaning from the type expected here, which is not yet determined"
+ },
+ "M17": {
+  "limit": "Beside a clause, a parameter can't be a pattern.",
+  "says": "name it, and take it apart in the body",
+  "file": "src/lib.rt",
+  "error": "beside a clause, each parameter must be a name or `_`"
+ },
+ "M18": {
+  "limit": "Two clauses can't have the same name. The names are what proofs and callers use.",
+  "says": "",
+  "file": "src/lib.rt",
+  "error": "two clauses have the same name"
+ },
+ "M19": {
+  "limit": "A clause sees a tuple of one as its content.",
+  "says": "leave out the `.0`",
+  "file": "src/lib.rt",
+  "error": "`.0` projects from a `×` type or a record, but this has type `..TupleOf (..`"
+ },
+ "M20": {
+  "limit": "A trait's method can't be marked `#[total]` or `#[never_panics]`, unless it is `final`.",
+  "says": "mark each impl's method",
+  "file": "src/lib.rt",
+  "error": "a trait's method can't say when it ends or panics unless it is `final`"
+ },
+ "M21": {
+  "limit": "An impl's method can't add clauses to its trait's.",
+  "says": "the trait's clause names a ghost member, which each impl defines",
+  "file": "src/lib.rt",
+  "error": "an impl's method takes its `ghost`, `requires` and `ensures` clauses from its trait"
+ },
+ "M22": {
+  "limit": "A type with a model declares its public fields first.",
+  "says": "the model's λ takes the fields in the new order",
+  "file": "src/lib.rt",
+  "error": "must declare its public fields first"
+ },
+ "M23": {
+  "limit": "A `requires` can't name a `&mut` parameter's last value.",
+  "says": "say it of the value at the call, `old`",
+  "file": "src/lib.rt",
+  "error": "this kind of clause can't read a parameter's `new`"
+ },
+ "M24": {
+  "limit": "An `async fn` can't have a ghost parameter.",
+  "says": "state the result by the real arguments",
+  "file": "src/lib.rt",
+  "error": "an `async fn` may have only plain clauses, and no ghost parameters"
+ },
+ "M25": {
+  "limit": "A comparison can be derived only if the model shows the fields that it compares.",
+  "says": "a model with a record of the same names (`Counted`, in specs/); a model that forgets a field needs a written impl, with its laws",
+  "file": "src/lib.rt",
+  "error": "a derive compares fields, so the type's model has to be its one field"
+ },
+ "M26": {
+  "limit": "`#[never_panics]` and `panics_only_if` can't go together, nor `#[total]` and `total_if`.",
+  "says": "keep the one that is true",
+  "file": "src/lib.rt",
+  "error": "this says twice when it ends, or when it may panic"
+ },
+ "M27": {
+  "limit": "A function with a ghost parameter can't be passed as a closure.",
+  "says": "write a closure that calls it, and give the ghost argument in proofs/Invariants.antt",
+  "file": "src/lib.rt",
+  "error": "a function with ghost parameters or several triples can't be used as a closure"
+ },
+ "M28": {
+  "limit": "An `unsafe impl Send` for a generic type needs the bound on its parameter.",
+  "says": "",
+  "file": "src/lib.rt",
+  "error": "this impl would let another thread have a field that its bounds don't make `Send` or `Sync`"
+ },
+ "M29": {
+  "limit": "A contract can't import from `proofs/`.",
+  "says": "move the definition to `specs/`",
+  "file": "src/lib.rt",
+  "error": "of a crate, an import can name only `Rattle.NAME.specs` and `Rattle.NAME.types`"
+ },
+ "M30": {
+  "limit": "An import in a `.rt` file can't have a `*`.",
+  "says": "name the items",
+  "file": "src/lib.rt",
+  "error": "expected one import in antt's syntax"
+ },
+ "M31": {
+  "limit": "An `impl Model` has its type's parameters under the same names.",
+  "says": "",
+  "file": "src/lib.rt",
+  "error": "must have its type's parameters, under the same names"
+ },
+ "M32": {
+  "limit": "An impl has to define its trait's ghost members.",
+  "says": "",
+  "file": "src/lib.rt",
+  "error": "this impl owes `..`'s `..`; export"
+ },
+ "M33": {
+  "limit": "A parameter with a contract can't be called `result`.",
+  "says": "",
+  "file": "src/lib.rt",
+  "error": "two things would have the same name in a clause"
+ },
+ "M34": {
+  "limit": "A function `main` at a library's root counts as a program's.",
+  "says": "call it something else",
+  "file": "src/lib.rt",
+  "error": "a `main` at a crate's root is stated as a program's, even in a library"
+ },
+ "M35": {
+  "limit": "A ghost member has the name that its trait gives it.",
+  "says": "",
+  "file": "src/lib.rt",
+  "error": "a ghost member is unknown, given twice, or given a type"
+ },
+ "M36": {
+  "limit": "Only a function marked `#[unconfined]`, or one with IO clauses, may print or do other IO.",
+  "says": "its callers need the mark too",
+  "file": "src/lib.rt",
+  "error": "which may do any IO"
+ },
+ "M37": {
+  "limit": "A value can be dropped only if its type says so.",
+  "says": "",
+  "file": "src/lib.rt",
+  "error": "a value that can't be dropped is lost here"
+ },
+ "M38": {
+  "limit": "In a clause, the value of a recursive type has no fields. The same error comes for a type with a model, whose clauses see the model.",
+  "says": "match on it: `types.make` has the fields in order",
+  "file": "src/lib.rt",
+  "error": "projects from a record, but this has type `..-Value`"
+ },
+ "M39": {
+  "limit": "`main` can't have an `ensures io` without an `always io`, since it might not end.",
+  "says": "here `always io` says it all; both can stand together",
+  "file": "src/lib.rt",
+  "error": "`ensures io` says nothing of a run that doesn't end"
+ },
+ "M40": {
+  "limit": "A tuple of three is flat, so its pattern isn't a pair in a pair.",
+  "says": "",
+  "file": "specs/Lib.antt",
+  "error": "this tuple pattern has"
+ },
+ "M41": {
+  "limit": "A tuple of three is flat, so it isn't built as a pair in a pair.",
+  "says": "",
+  "file": "specs/Lib.antt",
+  "error": "(`×` is flat:"
+ }
+}

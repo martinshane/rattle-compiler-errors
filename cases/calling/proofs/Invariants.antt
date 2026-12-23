@@ -1,0 +1,17 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.calling.contracts use p179-case-contract
+use Rattle.calling.crate.given as given
+from RattleChecker.Starred use RestAfterCall
+from RattleGenerated.Prelude use ⊤
+from RattleLanguage.Types use Declarations
+from RattleOwnership.Formula use ftrue
+
+abbrev pub p178-case {𝓁} : (generics : _) → given.p178-case-given {𝓁} generics
+p178-case _ = record { put-ghosts = record { count = 0 } }
+
+abbrev pub p179-case {𝓁} : (generics : _) → given.p179-case-given {𝓁, _} generics
+p179-case _ = record { run*-ensures = λ _. ⊤ }
+
+abbrev pub p179-case-run*-rest {𝓁} : ⦃D : Declarations⦄ → RestAfterCall (p179-case-contract {𝓁})
+p179-case-run*-rest _ _ _ = ftrue

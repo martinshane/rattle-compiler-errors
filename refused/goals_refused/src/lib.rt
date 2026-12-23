@@ -1,0 +1,107 @@
+//! Code that is right, with a goal that the compiler can't prove or a statement that it has no rule for: upstream's
+//! compiler/proving/derivation/README.md at 3237c149, "When you prove by hand". `dN` is line N. Upstream gives these in
+//! words only, so this code is ours. The changed versions are in `../../../cases/goals`.
+
+pub mod d197 {
+    pub fn case(pair: &mut (u8, u8)) -> u8
+        ensures { result ≡ pair.old.1 }
+    {
+        let pointer = &raw mut pair.1;
+        unsafe { *pointer }
+    }
+}
+
+pub mod d199 {
+    pub fn case(one: &mut (u8, u8), two: &mut (u8, u8), three: &mut (u8, u8)) {
+        let mut all = [one, two];
+        let first = &mut all[0].0;
+        all[1] = three;
+        *first = 1;
+    }
+}
+
+pub mod d210 {
+    #[derive(Drop)]
+    pub struct Chain<'a> {
+        pub byte: &'a mut u8,
+        pub next: Option<Box<Chain<'a>>>,
+    }
+
+    pub fn case(byte: &mut u8)
+        ensures { byte.new ≡ 1 }
+    {
+        let chain = Chain { byte, next: None };
+        *chain.byte = 1;
+    }
+}
+
+pub mod d213 {
+    #[derive(Drop)]
+    pub struct Task<'a> {
+        byte: &'a mut u8,
+    }
+
+    impl Task<'_> {
+        pub fn case(pin self)
+            ensures { self.byte.new ≡ self.byte.old }
+        {}
+    }
+}
+
+pub mod d218 {
+    pub struct Small {
+        value: u8,
+        ghost is_small: { value < 10 },
+    }
+
+    impl Drop for Small {
+        fn drop(&mut self) {
+            self.value = 50;
+        }
+    }
+}
+
+pub mod d221 {
+    use core::marker::Model;
+
+    #[derive(Clone, Copy)]
+    pub enum Level {
+        Low,
+        Middle,
+        High,
+    }
+
+    impl Model for Level {
+        ghost Value = { Bool };
+        ghost Low = { false };
+        ghost Middle = { false };
+        ghost High = { true };
+    }
+
+    pub fn case(level: Level) -> u8
+        ensures { result ≡ 1 }
+    {
+        let copy = level;
+        match level {
+            Level::Low => match copy {
+                Level::Low => 1,
+                _ => 2,
+            },
+            _ => 1,
+        }
+    }
+}
+
+pub mod d223 {
+    pub fn case(byte: &mut u8) -> &mut u8
+        ensures { byte.new < 256 }
+    {
+        byte
+    }
+}
+
+pub mod d224 {
+    pub fn case(all: &[(u8, u8)]) -> usize {
+        all.len() + all.len()
+    }
+}

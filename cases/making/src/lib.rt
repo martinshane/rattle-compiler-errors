@@ -1,0 +1,300 @@
+//! What to write instead: one module for each limit in "Making a `dyn`" of upstream's
+//! compiler/proving/proof-terms/README.md at 3237c149. Each module is upstream's own refused
+//! case (tests/unsupported/dyns/src/making.rt and early/src/unstated.rt, Apache-2.0,
+//! Anthropic PBC) with a small change that gets a proof. `pN` is the README's line N.
+
+// `T: 'static`.
+pub mod p192 {
+    pub trait Takes<T> {
+        fn take(&self, it: T);
+    }
+
+    impl<T: Drop> Takes<T> for u8 {
+        fn take(&self, _: T) {}
+    }
+
+    pub fn case<T: Drop + 'static>() -> Box<dyn Takes<T> + Drop> {
+        Box::new(1u8)
+    }
+}
+
+// `+ 'a`.
+pub mod p193 {
+    pub fn closure<'a>() -> Box<dyn Fn(&'a u8) + Drop + 'a> {
+        Box::new(|_: &'a u8| {})
+    }
+
+    pub trait Takes<'a> {
+        fn take(&self, it: &'a u8);
+    }
+
+    impl<'a> Takes<'a> for u8 {
+        fn take(&self, _: &'a u8) {}
+    }
+
+    pub fn of_impl<'a>() -> Box<dyn Takes<'a> + Drop + 'a> {
+        Box::new(1u8)
+    }
+}
+
+// `T: 'static`.
+pub mod p194 {
+    pub trait Named: Clone {
+        fn name(&self) -> &u8;
+    }
+
+    pub fn case<T: Named + 'static>(it: &T) -> &dyn Named {
+        it
+    }
+}
+
+// The method boxes its future.
+pub mod p195 {
+    use core::future::Future;
+    use std::pin::Pin;
+
+    pub trait Store {
+        fn get<'a>(&'a self) -> Pin<Box<dyn Future<Output = u8> + Drop + 'a>>;
+    }
+
+    impl Store for &u8 {
+        fn get<'a>(&'a self) -> Pin<Box<dyn Future<Output = u8> + Drop + 'a>> {
+            Box::pin(async move { **self })
+        }
+    }
+
+    pub fn generic<T: Store + 'static>(it: &T) -> &dyn Store {
+        it
+    }
+
+    pub fn borrowing<'a>(it: &'a &'a u8) -> &'a dyn Store {
+        it
+    }
+}
+
+// An `async fn`.
+pub mod p196 {
+    use std::future::Future;
+
+    pub trait Store {
+        fn get(&self) -> impl Future<Output = u8> + Drop;
+    }
+
+    impl Store for u8 {
+        async fn get(&self) -> u8 {
+            1
+        }
+    }
+
+    pub fn case(it: &u8) -> &dyn Store {
+        it
+    }
+}
+
+// `T: 'a`.
+pub mod p197 {
+    use core::marker::Unconditional;
+
+    pub fn case<'a, T: 'a, F: Fn(&T) -> bool + Unconditional + Drop + 'a>(
+        test: F,
+    ) -> Box<dyn FnMut(&T) -> bool + 'a> {
+        Box::new(test)
+    }
+}
+
+// `T: 'static`.
+pub mod p198 {
+    pub trait Get<T> {
+        fn get<'a>(&self, it: &'a T) -> &'a u8;
+    }
+
+    pub fn case<T: 'static, G: Get<T>>(it: &G) -> &dyn Get<T> {
+        it
+    }
+}
+
+// `T: 'static`, or the `&T` by itself.
+pub mod p199 {
+    pub trait Visit<T> {
+        fn visit(&self, parent: Option<&T>);
+    }
+
+    pub fn bound<T: 'static, V: Visit<T>>(it: &V) -> &dyn Visit<T> {
+        it
+    }
+
+    pub trait VisitOne<T> {
+        fn visit(&self, has_parent: bool, parent: &T);
+    }
+
+    pub fn by_itself<T, V: VisitOne<T>>(it: &V) -> &dyn VisitOne<T> {
+        it
+    }
+}
+
+// The `dyn` in a struct.
+pub mod p200 {
+    pub struct Child<'a>(pub &'a dyn Tree);
+
+    pub trait Tree {
+        fn child(&self, index: u8) -> Child<'_>
+            requires { index < 2 };
+    }
+}
+
+pub mod p200_type {
+    pub struct Child<'a>(pub &'a dyn Tree<Item = u8>);
+
+    pub trait Tree {
+        type Item;
+
+        fn child(&self) -> Child<'_>;
+    }
+}
+
+pub mod p200_arguments {
+    pub struct Child<'a>(pub &'a dyn Tree<u8>);
+
+    pub trait Tree<T> {
+        fn child(&self) -> Child<'_>;
+    }
+}
+
+// The `dyn` gives the type.
+pub mod p201 {
+    pub trait Source {
+        type Item;
+    }
+
+    pub trait Named: Source {}
+
+    pub fn case(_: &dyn Named<Item = u8>) {}
+}
+
+// The trait takes the item.
+pub mod p202 {
+    pub trait Source {
+        type Item;
+    }
+
+    pub trait Sink<I> {
+        fn put(&self, it: &I);
+    }
+
+    pub fn case<S: Source>(_: &dyn Sink<S::Item>) {}
+}
+
+// The ghost member has a default.
+pub mod p203 {
+    pub trait Limited {
+        ghost limit: { ℕ } = { 0 };
+    }
+
+    pub trait Named: Limited {}
+
+    pub fn case(_: &dyn Named) {}
+}
+
+// A generic function.
+pub mod p204 {
+    pub trait Wrap {
+        type Of<T>;
+    }
+
+    pub fn case<W: Wrap>(_: &W) {}
+}
+
+// `+ Drop`.
+pub mod p205 {
+    pub trait Job {
+        fn run(pin self);
+    }
+
+    pub fn case<T: Job + Drop + 'static>(it: T) -> Box<dyn Job + Drop> {
+        Box::new(it)
+    }
+}
+
+// The total method doesn't make the `dyn`; a function that it doesn't call does.
+pub mod p206 {
+    pub trait Named {
+        fn name(&self);
+    }
+
+    impl Named for u8 {
+        #[total]
+        fn name(&self) {}
+    }
+
+    pub fn case(it: &u8) {
+        let _it: &dyn Named = it;
+    }
+}
+
+// A generic function.
+pub mod p207 {
+    pub trait Sink {
+        fn put(&self)
+            ghost count: { ℕ };
+    }
+
+    pub fn case<T: Sink>(it: &T) {
+        it.put()
+    }
+}
+
+// The struct holds the type, not a `dyn`.
+pub mod p208 {
+    pub trait Sink<T> {
+        fn put(&self, it: &T)
+            ghost count: { ℕ };
+    }
+
+    pub struct Holder<'a, S>(&'a S);
+
+    pub fn case<'a, T, S: Sink<T>>(it: &'a S) -> Holder<'a, S> {
+        Holder(it)
+    }
+}
+
+// The method takes the collection, not a struct with an invariant about it.
+pub mod p210 {
+    use std::collections::VecDeque;
+
+    pub trait Visit {
+        fn visit(&self, queue: &VecDeque<Self>);
+    }
+
+    pub fn case<T: Visit + 'static>(it: &T) -> &dyn Visit {
+        it
+    }
+}
+
+// The trait lacks `Clone`, so nothing opens the `dyn`.
+pub mod p211 {
+    pub trait Job {
+        fn run(&self)
+            requires* { specs.ftrue };
+    }
+
+    pub fn case<T: Job + 'static>(it: &T) -> &dyn Job {
+        it
+    }
+}
+
+// The struct holds the type, not a `dyn`.
+pub mod p209 {
+    pub trait Source<T> {
+        fn same(&self, it: T) -> T
+            ensures { result ≡ it };
+    }
+
+    #[derive(Drop)]
+    pub struct Holder<S>(Box<S>);
+
+    pub fn case<T, S: Source<T>>(holder: &Holder<S>, it: T) -> T
+        ensures { result ≡ it }
+    {
+        holder.0.same(it)
+    }
+}

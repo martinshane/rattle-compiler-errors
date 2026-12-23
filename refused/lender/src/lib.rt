@@ -1,0 +1,26 @@
+//! Generic structs that another crate copies, for B382.
+
+#[derive(Clone, Copy)]
+pub struct P(pub u8);
+
+/// Only `One<P>` is `Copy`.
+pub struct One<T>(T);
+
+impl Clone for One<P> {
+    fn clone(&self) -> One<P> {
+        *self
+    }
+}
+
+impl Copy for One<P> {}
+
+/// Every `Each<T>` is, if `T` is.
+pub struct Each<T>(T);
+
+impl<T: Copy> Clone for Each<T> {
+    fn clone(&self) -> Each<T> {
+        *self
+    }
+}
+
+impl<T: Copy> Copy for Each<T> {}

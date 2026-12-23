@@ -1,0 +1,39 @@
+//! Line 507 of upstream's docs/REFERENCE.md at 3237c149; our code.
+pub trait T0 {}
+pub trait T1 {}
+pub trait T2 {}
+pub trait T3 {}
+pub trait T4 {}
+pub trait T5 {}
+pub trait T6 {}
+pub trait T7 {}
+pub trait T8 {}
+pub trait T9 {}
+pub trait T10 {}
+pub trait T11 {}
+pub trait T12 {}
+pub trait T13 {}
+pub trait T14 {}
+pub trait T15 {}
+pub trait T16 {}
+impl T0 for u8 {}
+impl T1 for u8 {}
+impl T2 for u8 {}
+impl T3 for u8 {}
+impl T4 for u8 {}
+impl T5 for u8 {}
+impl T6 for u8 {}
+impl T7 for u8 {}
+impl T8 for u8 {}
+impl T9 for u8 {}
+impl T10 for u8 {}
+impl T11 for u8 {}
+impl T12 for u8 {}
+impl T13 for u8 {}
+impl T14 for u8 {}
+impl T15 for u8 {}
+impl T16 for u8 {}
+pub fn case() {
+    let it = 1u8;
+    let _held: &(dyn T0 + T1 + T2 + T3 + T4 + T5 + T6 + T7 + T8 + T9 + T10 + T11 + T12 + T13 + T14 + T15 + T16) = &it;
+}

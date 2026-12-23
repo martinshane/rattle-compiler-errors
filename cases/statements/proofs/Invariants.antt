@@ -1,0 +1,20 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+from Rattle.statements.contracts use p364-impl-Task-case-contract
+from Rattle.statements.crate.given use p364-impl-Task-case-given, store-raw-given
+from RattleChecker.Starred use RestAfterCall
+from RattleLanguage.Types use Declarations
+from RattleOwnership.Formula use ftrue
+from std.Path use ◌≡◌
+
+abbrev pub store-raw {𝓁} : store-raw-given {𝓁, _}
+store-raw = record {
+  requires = λ _. Unit {0};
+  ensures = λ old new. new.place ≡ old.value;
+}
+
+abbrev pub p364-impl-Task-case {𝓁} : p364-impl-Task-case-given {𝓁, _}
+p364-impl-Task-case = record { case*-ensures = λ _. Unit {0}; returns*-requires = λ _. Unit {0} }
+
+abbrev pub p364-impl-Task-case-case*-rest {𝓁} : ⦃D : Declarations⦄ → RestAfterCall (p364-impl-Task-case-contract {𝓁})
+p364-impl-Task-case-case*-rest _ _ _ = ftrue

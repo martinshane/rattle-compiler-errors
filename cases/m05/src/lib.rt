@@ -1,0 +1,10 @@
+pub enum Kind {
+    Neither,
+    Both(u8, u8),
+}
+
+pub fn start() -> Kind
+    ensures { result ≡ specs.start }
+{
+    Kind::Both(0, 1)
+}

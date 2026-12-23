@@ -1,0 +1,13 @@
+# From upstream's tests/unsupported/data/below, Apache-2.0, Anthropic PBC.
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+package(default_visibility = ["//visibility:public"])
+
+rattle_library(
+    name = "below",
+    const_eval = True,
+    deps = [
+        "@rattle//library/global",
+        "@rattle//library/std",
+    ],
+)

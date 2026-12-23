@@ -1,0 +1,6 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "m05_refused",
+    deps = ["@rattle//library/std"],
+)

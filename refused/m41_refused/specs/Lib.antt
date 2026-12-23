@@ -1,0 +1,4 @@
+from RattleGenerated.Prelude use ℕ
+
+pub triple : ℕ → ℕ × ℕ × ℕ
+triple n = (n, (n, n))

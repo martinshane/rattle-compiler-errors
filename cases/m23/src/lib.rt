@@ -1,0 +1,6 @@
+pub fn bump(n: &mut u8)
+    requires { n.old < 9 }
+    ensures { n.new ≡ n.old + 1 }
+{
+    *n += 1;
+}

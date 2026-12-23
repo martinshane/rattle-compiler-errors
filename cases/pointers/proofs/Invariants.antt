@@ -1,0 +1,6 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+use Rattle.pointers.crate.given as given
+
+abbrev pub p230-ghosts-closure-1-Fn-call {𝓁} : given.p230-ghosts-closure-1-Fn-call-given {𝓁}
+p230-ghosts-closure-1-Fn-call = record { haunted-ghosts = λ _. record { count = 0 } }

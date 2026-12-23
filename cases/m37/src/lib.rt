@@ -1,0 +1,8 @@
+#[derive(Drop)]
+pub struct Token {
+    pub text: String,
+}
+
+pub fn is_empty(token: Token) -> bool {
+    token.text.is_empty()
+}

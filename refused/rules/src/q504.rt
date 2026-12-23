@@ -1,0 +1,7 @@
+//! Line 504 of upstream's docs/REFERENCE.md at 3237c149; our code.
+fn wrap(it: impl Iterator<Item = u8> + Drop) -> impl Iterator<Item = u8> + Drop {
+    it.map(|x| x)
+}
+pub fn case() -> usize {
+    wrap(wrap(wrap(wrap(wrap(wrap(wrap(wrap(wrap(wrap(wrap(wrap(wrap(wrap(wrap(wrap(0..3u8)))))))))))))))).count()
+}

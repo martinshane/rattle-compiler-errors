@@ -1,0 +1,4 @@
+//! Line 503 of upstream's docs/REFERENCE.md at 3237c149; our code.
+pub async fn case(left: u8) -> u8 {
+    if left == 0 { 0 } else { case(left - 1).await }
+}

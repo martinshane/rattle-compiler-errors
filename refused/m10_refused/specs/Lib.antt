@@ -1,0 +1,4 @@
+from RattleGenerated.Prelude use [], length, ℕ
+
+pub none_yet : ℕ
+none_yet = length []

@@ -1,0 +1,8 @@
+//! Line 493 of upstream's docs/REFERENCE.md at 3237c149; our code.
+struct Linear;
+async fn pause() {}
+pub async fn case() {
+    let it = Linear;
+    pause().await;
+    let Linear = it;
+}

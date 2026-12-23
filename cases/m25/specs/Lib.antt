@@ -1,0 +1,5 @@
+from RattleGenerated.Prelude use ℕ
+
+pub record Counted : Type 0 where
+  pub key : ℕ
+  pub hits : ℕ

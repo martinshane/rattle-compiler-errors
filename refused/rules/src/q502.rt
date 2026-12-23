@@ -1,0 +1,19 @@
+//! Line 502 of upstream's docs/REFERENCE.md at 3237c149; our code.
+use std::cell::Cell;
+fn send<T: Send + Drop>(_value: T) {}
+async fn write(_name: &u8) {}
+#[derive(Drop)]
+struct Connection(u8, Cell<u8>);
+impl Connection {
+    fn name(&self) -> &u8 {
+        &self.0
+    }
+}
+async fn work() {
+    let mut connection = Connection(1, Cell::new(2));
+    write(connection.name()).await;
+    connection.0 = 3;
+}
+pub fn case() {
+    send(work())
+}

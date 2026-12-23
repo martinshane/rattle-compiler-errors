@@ -1,0 +1,5 @@
+{
+ "rattle": "3237c1496bb7566637d2bacf51c67d8c984d4e56",
+ "limits": "rattle/compiler/proving/proof-terms/README.md, rattle/compiler/proving/derivation/README.md, rattle/docs/REFERENCE.md",
+ "refused_cases": "rattle/compiler/proving/proof-terms/tests/unsupported (Apache-2.0, Copyright 2026 Anthropic PBC), and our own for the keys that start with B, D or Q"
+}

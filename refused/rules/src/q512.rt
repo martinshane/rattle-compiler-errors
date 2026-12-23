@@ -1,0 +1,12 @@
+//! Line 512 of upstream's docs/REFERENCE.md at 3237c149; our code.
+#[derive(Drop)]
+pub struct Count(u8);
+impl Iterator for Count {
+    type Item = u8;
+    fn next(&mut self) -> Option<u8> {
+        None
+    }
+    fn fold<A, F: FnMut(A, u8) -> A>(self, start: A, _step: F) -> A {
+        start
+    }
+}

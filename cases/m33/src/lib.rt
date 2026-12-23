@@ -1,0 +1,5 @@
+pub fn keep(n: u8) -> u8
+    ensures { result ≡ n }
+{
+    n
+}

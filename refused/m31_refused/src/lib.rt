@@ -1,0 +1,11 @@
+use std::marker::Model;
+
+pub struct Tagged<T> {
+    pub value: T,
+    pub tag: u8,
+}
+
+impl<U> Model for Tagged<U> {
+    ghost Value = { U };
+    ghost Tagged = { λ value tag. value };
+}

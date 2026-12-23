@@ -1,0 +1,494 @@
+//! What to write instead: one module for limits in "Thread locals", "Locks", "Upcasts" and "Pins"
+//! of upstream's compiler/proving/proof-terms/README.md at 3237c149. Each module is upstream's own
+//! refused case (tests/unsupported/{calls,data,early,dyns,borrows}/src, Apache-2.0, Anthropic PBC)
+//! with a small change that gets a proof. `pN` is the README's line N.
+
+pub trait Touch {
+    fn touch(&pin mut self);
+    fn peek(&self);
+}
+
+#[derive(Drop)]
+pub struct Counted<T> {
+    pin inner: T,
+    count: u8,
+}
+
+async fn pause() {}
+
+// ---- Thread locals
+
+// The pointer is in a struct's field.
+pub mod p270 {
+    #[derive(Drop)]
+    pub struct Hook(Option<fn()>);
+
+    pub struct Closure(Option<&'static dyn Fn()>);
+
+    impl Drop for Closure {
+        #[total]
+        #[never_panics]
+        fn drop(&mut self) {}
+    }
+
+    std::thread_local! {
+        pub static HOOK: Hook = Hook(None);
+        pub static CLOSURE: Closure = Closure(None);
+    }
+}
+
+// The thread local holds the file's name.
+pub mod p271 {
+    std::thread_local! {
+        pub static LOG: Option<String> = None;
+    }
+}
+
+// ---- Locks
+
+// The spec `releasing`.
+pub mod p280 {
+    pub fn case(guard: std::sync::MutexGuard<'_, u8>)
+        spec { λ run. releasing (λ _ _. any_effects) (λ _ guard. guard.debt) run }
+    {
+        guard.unlock()
+    }
+}
+
+// The first lock has the higher level.
+pub mod p281 {
+    use std::sync::{Leveled, Mutex};
+
+    pub fn case(high: &Mutex<u8, Leveled>, low: &Mutex<u8, Leveled>)
+        requires { (high.now ≡ Some 1) × (low.now ≡ Some 0) }
+    {
+        let first = high.lock();
+        low.lock().unlock();
+        first.unlock()
+    }
+}
+
+// The closure has the clause too.
+pub mod p282 {
+    fn limited()
+        total_if { 2 < this-call.lock_limit }
+    {}
+
+    pub fn case()
+        total_if { 2 < this-call.lock_limit }
+    {
+        let call = ||
+            total_if { 2 < this-call.lock_limit }
+            panics_only_if { ⊤ }
+        {
+            limited()
+        };
+        call()
+    }
+}
+
+// The lock is released before the `await`.
+pub mod p283 {
+    use std::sync::{Leveled, Mutex};
+
+    pub async fn case(mutex: &Mutex<u8, Leveled>) {
+        mutex.lock().unlock();
+        crate::pause().await;
+    }
+}
+
+// The first guard is in the same variable on each branch.
+pub mod p284 {
+    use std::sync::{Leveled, Mutex};
+
+    pub fn case(left: &Mutex<u8, Leveled>, right: &Mutex<u8, Leveled>, is_left_first: bool)
+        requires { (left.now ≡ None) × (right.now ≡ None) }
+    {
+        let _first;
+        let _second;
+        if is_left_first {
+            _first = left.lock();
+            _second = right.lock();
+        } else {
+            _first = right.lock();
+            _second = left.lock();
+        }
+    }
+}
+
+// The lock is taken and released in a function that isn't `async`; with IO, a plain `Mutex`.
+pub mod p285 {
+    use std::sync::{Leveled, Mutex};
+
+    fn touch(mutex: &Mutex<u8, Leveled>)
+        total_if { specs.MayLock mutex.now this-call.lock_limit }
+    {
+        mutex.lock().unlock()
+    }
+
+    pub async fn in_future(mutex: &Mutex<u8, Leveled>)
+        total_if { specs.MayLock mutex.now this-call.lock_limit }
+    {
+        touch(mutex)
+    }
+
+    pub fn with_io(mutex: &Mutex<u8>)
+        ensures io { io.new ≡ io.old }
+    {
+        drop(mutex.lock())
+    }
+}
+
+// The lock is taken and released in a function of its own.
+pub mod p286 {
+    use std::sync::{Leveled, Mutex};
+
+    fn touch(mutex: &Mutex<u8, Leveled>) {
+        mutex.lock().unlock()
+    }
+
+    pub fn case(mutex: &Mutex<u8, Leveled>)
+        requires* { specs.ftrue }
+    {
+        touch(mutex)
+    }
+}
+
+// The function that takes the lock also releases it, and runs a closure in between.
+pub mod p287 {
+    use core::marker::Unconditional;
+    use std::sync::{Leveled, Mutex};
+
+    pub fn case<F: FnOnce(u8) -> u8 + Unconditional>(mutex: &Mutex<u8, Leveled>, work: F) {
+        let mut guard = mutex.lock();
+        let old = *guard;
+        *guard = 0;
+        guard.unlock();
+        work(old);
+    }
+}
+
+// The locks are taken and released in one function.
+pub mod p288 {
+    use std::sync::{Leveled, Mutex};
+
+    pub fn case(outer: &Mutex<u8, Leveled>, inner: &Mutex<u8, Leveled>)
+        requires { (outer.now ≡ Some 1) × (inner.now ≡ Some 0) }
+    {
+        let first = outer.lock();
+        let second = inner.lock();
+        second.unlock();
+        first.unlock()
+    }
+}
+
+// A loop.
+pub mod p289 {
+    pub fn case(mut left: u8) {
+        while left > 0 {
+            left = left - 1;
+        }
+    }
+}
+
+// ---- Upcasts
+
+// Both `dyn`s are `Unconditional`; the trait's method is called without an upcast.
+pub mod p302 {
+    use core::marker::Unconditional;
+
+    pub fn to_closure(it: &(dyn Fn() + Drop + Unconditional)) -> &(dyn Fn() + Unconditional) {
+        it
+    }
+
+    pub trait Limited {
+        ghost limit: { ℕ } = { 0 };
+
+        fn get(&self);
+    }
+
+    pub trait Shape: Limited {}
+
+    pub fn to_members(shape: &dyn Shape) {
+        shape.get()
+    }
+}
+
+// The `dyn` is made from the type itself.
+pub mod p303 {
+    pub fn case<I: DoubleEndedIterator<Item = u8> + 'static>(
+        all: &mut I,
+    ) -> &mut dyn Iterator<Item = u8> {
+        all
+    }
+}
+
+// The method is called without an upcast.
+pub mod p304 {
+    pub trait Named {
+        fn name(&self);
+    }
+
+    pub trait Shape: Named {}
+
+    #[total]
+    pub fn case(shape: &dyn Shape)
+        requires { CallsEnd this-call shape.now }
+    {
+        shape.name()
+    }
+}
+
+// The `dyn` is made from the type itself.
+pub mod p305 {
+    pub trait Named {
+        fn name(&self);
+
+        final fn touch(&self) {}
+    }
+
+    pub fn case<T: Named + Clone + 'static>(it: &T) -> &dyn Named {
+        it
+    }
+}
+
+// The new `dyn` keeps `Drop`.
+pub mod p306 {
+    use core::marker::Unconditional;
+
+    pub fn case(
+        job: Box<dyn FnOnce() + Drop + Sync + Unconditional>,
+    ) -> Box<dyn FnOnce() + Drop + Unconditional> {
+        job
+    }
+}
+
+// The `dyn` is made from the type itself.
+pub mod p307 {
+    pub trait Named {
+        fn name(&self);
+    }
+
+    pub fn case<T: Named + Sync>(it: &T) -> &dyn Sync {
+        it
+    }
+}
+
+// Both `dyn`s name the type.
+pub mod p308 {
+    pub trait Source {
+        type Item;
+
+        fn skip(&self);
+    }
+
+    pub fn case(it: &(dyn Source<Item = u8> + Drop)) -> &dyn Source<Item = u8> {
+        it
+    }
+}
+
+// One method isn't `final`.
+pub mod p309 {
+    pub trait Named {
+        fn name(&self) {}
+    }
+
+    pub fn case(it: &(dyn Named + Drop)) -> &dyn Named {
+        it
+    }
+}
+
+// The method is called without an upcast.
+pub mod p310 {
+    pub trait Still {
+        fn rest(&mut self)
+            ensures { self.new ≡ self.old };
+    }
+
+    pub trait Shape: Still {}
+
+    pub fn case(shape: &mut dyn Shape)
+        ensures { shape.new ≡ shape.old }
+    {
+        shape.rest()
+    }
+}
+
+// ---- Pins
+
+// A `&pin mut` to the `pin` field first.
+pub mod p341 {
+    use crate::Counted;
+
+    pub fn case<T>(outer: &pin mut Counted<Counted<T>>) {
+        let inner = &pin mut outer.inner;
+        inner.count = 1;
+    }
+}
+
+// Reborrowed into a variable first.
+pub mod p342 {
+    pub fn case<T>(pair: &mut (&pin mut crate::Counted<T>, u8)) {
+        let counted = &pin mut *pair.0;
+        counted.count = 1;
+    }
+}
+
+// `as_mut`.
+pub mod p343 {
+    pub fn case(mut slot: &pin mut u8) -> u8 {
+        slot.as_mut().set(1);
+        *slot
+    }
+}
+
+// Reborrowed into a variable first.
+pub mod p344 {
+    pub async fn case(counted: &pin mut crate::Counted<u8>) {
+        crate::pause().await;
+        let again = &pin mut *counted;
+        again.count = 1;
+    }
+}
+
+// A `&pin mut` to the variable first.
+pub mod p345 {
+    #[derive(Drop)]
+    struct Wrapper<T>(pin T);
+
+    pub fn case<T: crate::Touch + Drop>(inner: T) {
+        let pin mut wrapper = Wrapper(inner);
+        let whole = &pin mut wrapper;
+        whole.0.touch()
+    }
+}
+
+// A struct with a `pin` field for each element.
+pub mod p346 {
+    pub struct Two<T>(pin T, pin T);
+
+    pub fn case<T: crate::Touch>(all: &pin mut Two<T>) {
+        all.0.touch()
+    }
+}
+
+// The invariant is on the field's own type.
+pub mod p347 {
+    pub struct Small {
+        value: u8,
+        ghost is_small: { value < 8 },
+    }
+
+    pub struct Bounded<T> {
+        pin inner: T,
+        count: Small,
+    }
+
+    pub fn case<T>(bounded: &pin mut Bounded<T>) -> u8 {
+        bounded.count.value
+    }
+}
+
+// The method takes `&pin mut self`.
+pub mod p348 {
+    pub trait Finish {
+        fn finish(&pin mut self, status: u8) -> u8;
+    }
+
+    pub fn case<T: Finish + Drop>(value: T) -> u8 {
+        let pin mut value = value;
+        value.finish(0)
+    }
+}
+
+// The method takes `&pin mut self`.
+pub mod p349 {
+    #[derive(Drop)]
+    pub struct Task;
+
+    impl Task {
+        pub fn finish(&pin mut self)
+            always io { ⊤ }
+        {}
+    }
+
+    pub fn case()
+        always io { ⊤ }
+    {
+        let pin mut task = Task;
+        task.finish();
+    }
+}
+
+// The method takes `&pin mut self`.
+pub mod p350 {
+    #[derive(Drop)]
+    pub struct Task;
+
+    impl Task {
+        pub fn finish(&pin mut self)
+            spec { λ run. total_triple (λ _ _ _. any_effects) (λ _ _ _. ⊤) run λ old _ _ _ new. old ≡ new }
+        {}
+    }
+
+    pub fn case()
+        spec { λ run. total_triple (λ _ _. any_effects) (λ _ _. ⊤) run λ old _ _ new. old ≡ new }
+    {
+        let pin mut task = Task;
+        task.finish();
+    }
+}
+
+// The field isn't a `pin` one, as a `Copy` type needs no pin.
+pub mod p351 {
+    pub struct Counted<T> {
+        inner: T,
+        count: u8,
+    }
+
+    pub fn case<T: Copy>(counted: &pin mut Counted<T>, inner: T) {
+        counted.inner = inner;
+    }
+}
+
+// Only the field that needs a drop is a `pin` one.
+pub mod p352 {
+    #[derive(Drop)]
+    pub struct Both<T>(pin T, u8);
+}
+
+// The reborrow ends first, or the reference is moved.
+pub mod p353 {
+    pub fn case<'a, T: crate::Touch>(pair: &mut (&'a pin mut T, u8), new: &'a pin mut T) {
+        let old = &pin mut *pair.0;
+        old.touch();
+        pair.0 = new;
+    }
+
+    pub fn returned<T>(pair: (&pin mut T, u8)) -> &pin mut T {
+        pair.0
+    }
+}
+
+// A `&dyn`.
+pub mod p354 {
+    pub fn case(object: &dyn crate::Touch) {
+        object.peek()
+    }
+}
+
+// The `dyn` is opened in a function of its own.
+pub mod p355 {
+    pub trait Twin: Drop {
+        fn twin(&self) -> Self;
+    }
+
+    fn twin(object: &dyn Twin) {
+        object.twin();
+    }
+
+    pub fn case<T>(counted: &pin mut crate::Counted<T>, object: &dyn Twin) {
+        twin(object);
+        counted.count = 1;
+    }
+}

@@ -1,0 +1,78 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.statements.crate.needs {𝓁} use
+    p364-impl-Task-case-case*-goal, p364-impl-Task-case-returns*-after,
+    p364-impl-Task-case-returns*-goal, p364-impl-Task-case-subject, store-needs, store-raw-after, store-raw-before, store-raw-goal, store-subject
+from RattleAssertions.Assertion {𝓁} use Resources, emp
+from RattleAssertions.Shares use whole
+from RattleLanguage.Syntax use Ty, u8
+from RattleOwnership.Builtin {𝓁} use HasBuiltins, Scalar
+from RattleOwnership.Meaning {𝓁} use place
+from RattleOwnership.Model use nil
+from RattleOwnership.Name {𝓁} use concrete_of
+from RattleOwnership.Setting {𝓁} use
+    Setting, the_base, the_declarations, the_lifetimes, the_machine, the_notes
+from RattleSep.Obtaining use learn
+from RattleSep.Places.Laws {𝓁} use points_place, points_room
+from RattleSep.Places.Typing use place_non_null
+from RattleSep.Statements.Accesses {𝓁} use storing
+from RattleSep.Statements.Pointers {𝓁} use addressing_raw
+from RattleSep.Statements.Scalars use as_raw
+from RattleSep.Statements.Steps {𝓁} use arriving
+from RattleSpecs.Contract {𝓁} use the_logic
+from RattleSpecs.Proofs.SepAssertion {𝓁} use alone, itself, mono, same, ◌⨾◌
+from RattleSpecs.Proofs.SepObtaining use obtain
+from RattleSpecs.Proofs.SepQuantifiers use choosing
+from RattleSpecs.Proofs.SepScript {𝓁} use begin, by, finish, have, ◌>>=◌, ◌>>◌
+from RattleTypes.Builtin.Owned {𝓁} use scalar_twice
+from RattleTypes.Observing use observed_mono
+from RattleTyping.Entry {𝓁} use Entry
+from std.List use [], ◌∷◌
+from std.Path use refl, ◌∙◌
+
+-- After upstream's compiler/proving/proof-terms/tests/examples/resources/hands (Apache-2.0, Anthropic PBC).
+pub store : store-needs
+store = record {
+  raw-requires = λ _. tt;
+  returns = λ known. known.end-target ∙ known.raw.ensures;
+}
+
+mod _ ⦃R : Resources⦄ ⦃S : Setting⦄ ⦃B : HasBuiltins⦄ where
+  pub store-raw : (e : Entry store-subject) → store-raw-goal e
+  store-raw e h _ _ = do
+    let old = store-raw-before e h
+    let byte = Scalar (Ty.int u8)
+    let p = old.place.address
+    bytes ← obtain "place" itself
+    have [ "place" ] [ "place", "_" ] itself
+    is_place ← learn [ "place" ] (points_place (concrete_of byte) whole p bytes)
+    addressing_raw refl refl (as_raw (place_non_null is_place))
+    storing "place" refl (points_room (concrete_of byte) p bytes)
+    have [ "value" ] [ "value", "copy" ] (scalar_twice (Ty.int u8) old.value.model old.value.value)
+    have [ "place", "copy" ] [ "place" ] (choosing _ old.value.value itself ⨾ same (place byte old.value.model p))
+    arriving (store-raw-after e h (record { place = old.value.model })) [ "requires", "value", "place" ] refl
+        (mono (observed_mono λ _ _. (refl, record { lower = refl })) (mono itself alone)) itself tt
+
+  -- The two clauses are `ftrue`, so nothing is given or taken.
+  pub p364-impl-Task-case-case* : (e : Entry p364-impl-Task-case-subject) → p364-impl-Task-case-case*-goal e
+  p364-impl-Task-case-case* e _ _ _ _ _ _ = record {
+    kept = emp;
+    gives = λ _ _. by do
+      begin [ "alive", "known", "rest" ]
+      have [] [ "kept" ] itself
+      finish [ "alive", "rest", "kept" ] itself;
+    takes = λ _ _ _ _. by do
+      begin [ "alive", "known", "rest", "kept" ]
+      finish [ "alive", "known", "rest" ] (mono itself (choosing _ nil (mono (observed_mono λ _ _. (tt, tt)) itself)));
+  }
+
+  pub p364-impl-Task-case-returns* : (e : Entry p364-impl-Task-case-subject) → p364-impl-Task-case-returns*-goal e
+  p364-impl-Task-case-returns* e _ h = record {
+    same_locals = refl;
+    steps = by do
+      begin [ "alive", "all" ]
+      finish [ "alive", "all" ]
+          (mono itself (choosing _ (p364-impl-Task-case-returns*-after e h (record {})).0 (mono (observed_mono λ _ _. (refl, tt)) itself)));
+  }

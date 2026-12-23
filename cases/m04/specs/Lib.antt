@@ -1,0 +1,4 @@
+from RattleGenerated.Prelude use List, length as count, ℕ, ◌+◌
+
+pub length : List ℕ → ℕ
+length xs = count {A = ℕ} xs + 1

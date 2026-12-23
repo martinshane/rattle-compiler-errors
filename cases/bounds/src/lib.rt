@@ -1,0 +1,498 @@
+//! What to write instead: one module for each limit in "Bounds and closures" of upstream's
+//! compiler/proving/proof-terms/README.md at 3237c149. Each module is upstream's own refused
+//! case (tests/unsupported/bounds/src, Apache-2.0, Anthropic PBC) with the smallest change that
+//! gets a proof. `pN` is the README's line N. The refused originals are replayed by upstream's test.
+
+// Each call picks `'a` too.
+pub mod p112 {
+    pub struct Token<'a>(&'a str);
+
+    pub fn case() -> impl for<'r, 'a> Fn(&'r Token<'a>) -> &'r str {
+        |token| token.0
+    }
+}
+
+// The trait has the bound.
+pub mod p113 {
+    pub struct Token<'a>(&'a str);
+
+    impl Token<'_> {
+        fn text(&self) -> &str {
+            self.0
+        }
+    }
+
+    pub trait Read {
+        type Item<'a>;
+
+        fn read<'r, 'a: 'r>(token: &'r Self::Item<'a>) -> &'r str;
+    }
+
+    impl Read for u8 {
+        type Item<'a> = Token<'a>;
+
+        fn read<'r, 'a: 'r>(token: &'r Token<'a>) -> &'r str {
+            token.text()
+        }
+    }
+}
+
+// The callee leaves out `K: 'a`.
+pub mod p114 {
+    pub trait Like<Q> {
+        fn like(&self, other: Q);
+    }
+
+    impl Like<&u8> for u8 {
+        fn like(&self, _: &u8) {}
+    }
+
+    fn find<'a, K: Like<Q>, Q>(key: &K, wanted: Q, found: &'a u8) -> &'a u8 {
+        key.like(wanted);
+        found
+    }
+
+    pub fn case(found: &u8) -> &u8 {
+        let wanted = 1u8;
+        find(&2u8, &wanted, found)
+    }
+}
+
+// The caller says `T: 'a`, or names the item `I::Item`.
+pub mod p115 {
+    fn same<I: Iterator>(items: &I) -> &I {
+        items
+    }
+
+    pub fn bound<'a, I: Iterator<Item = T>, T: 'a>(items: &'a I) -> &'a I {
+        same(items)
+    }
+
+    pub fn item<I: Iterator>(items: &I) -> &I {
+        same(items)
+    }
+}
+
+// The caller says `A::Output: 'a`.
+pub mod p116 {
+    use core::ops::Add;
+
+    fn kept<'a, T: Clone + 'a>(_it: &T, owner: &'a u8) -> &'a u8 {
+        owner
+    }
+
+    pub fn case<'a, A: Add<B> + 'a, B: 'a>(sum: &A::Output, owner: &'a u8) -> &'a u8
+    where
+        A::Output: Clone + 'a,
+    {
+        kept(sum, owner)
+    }
+}
+
+// `T: 'static`.
+pub mod p117 {
+    use core::marker::Unconditional;
+
+    pub trait Sorts {
+        fn by<T, F: Fn(&T) -> &u8>(key: &F);
+    }
+
+    pub fn case<S: Sorts, T: 'static, F: Unconditional + Fn(&T) -> &u8>(key: &F) {
+        S::by(key)
+    }
+}
+
+// A function outside a trait, or a lifetime for the reference that no bound names.
+// Upstream's README says "Write `T: 'static`". That alone was refused: see refused/p118.rt.
+pub mod p118 {
+    pub trait Named<'a> {
+        fn name(&self) -> &u8;
+    }
+
+    pub fn outside<'a, T: Named<'a>>(it: &'a T) -> &'a u8 {
+        it.name()
+    }
+
+    pub trait Pass {
+        fn case<'r, 'a, T: Named<'a> + 'static>(it: &'r T) -> &'r u8 {
+            it.name()
+        }
+    }
+}
+
+// `T: 'static`.
+pub mod p119 {
+    pub fn case<T: 'static>() -> std::pin::Pin<Box<dyn Future<Output = u8> + Drop>> {
+        Box::pin(async { 1 })
+    }
+}
+
+// The bound is on `T`, not on the pair.
+pub mod p121 {
+    #[derive(Clone, Copy)]
+    pub struct Pair<'a, T>(T, &'a u8);
+
+    pub fn case<'a, T: Copy>(it: Pair<'a, T>) -> (Pair<'a, T>, Pair<'a, T>) {
+        (it, it)
+    }
+}
+
+// `T: 'static`.
+pub mod p122 {
+    pub trait Run {
+        fn run();
+    }
+
+    pub fn case<T: Run + 'static>() {
+        std::thread::spawn(|| T::run()).join();
+    }
+}
+
+// The lifetime that is needed comes first.
+pub mod p123 {
+    use core::marker::Unconditional;
+
+    pub fn case<'a, 'b, T, F: Fn(T) + Unconditional + Drop + 'b + 'a>(
+        call: F,
+    ) -> Box<dyn Fn(T) + Drop + 'b> {
+        Box::new(call)
+    }
+}
+
+// The method takes `self` by value.
+pub mod p124 {
+    pub trait Source {
+        fn keep(self)
+        where
+            Self: 'static;
+    }
+
+    impl<P: Drop> Source for Option<P> {
+        fn keep(self)
+        where
+            Self: 'static,
+        {}
+    }
+
+    fn take<P: Source>(_: &P) {}
+
+    pub fn case(byte: u8) {
+        take(&Some(&byte))
+    }
+}
+
+// `P: 'static` itself, not by way of another lifetime.
+pub mod p125 {
+    pub trait Source {
+        fn keep(self)
+        where
+            Self: 'static;
+    }
+
+    pub fn case<P: Source + 'static>(source: P) {
+        source.keep()
+    }
+}
+
+// The bound is written for `&'static T` alone.
+pub mod p126 {
+    pub trait Keep {
+        fn keep(self)
+        where
+            Self: 'static;
+    }
+
+    pub fn case<T: 'static>(it: &'static T)
+    where
+        &'static T: Keep,
+    {
+        it.keep()
+    }
+}
+
+// Both are supertraits.
+pub mod p127 {
+    pub trait Weigh {
+        fn weigh(&self) -> u8;
+    }
+
+    pub trait Carry<'a>: Weigh + 'a {
+        fn carried(&self) -> u8 {
+            self.weigh()
+        }
+    }
+
+    pub struct Empty;
+
+    impl Weigh for Empty {
+        fn weigh(&self) -> u8 {
+            0
+        }
+    }
+
+    impl<'a> Carry<'a> for Empty {}
+}
+
+// The parameter has the bound too.
+pub mod p128 {
+    fn apply<F: Fn() + Unconditional>(_: &F) {}
+
+    pub fn case<F: Fn() + Unconditional>(work: &F) {
+        apply(work)
+    }
+}
+
+// The closure is passed itself, not in a struct's field.
+pub mod p129 {
+    use core::marker::Unconditional;
+
+    fn apply<F: FnOnce() + Unconditional>(work: F) {
+        work()
+    }
+
+    pub fn case<F: FnOnce() + Unconditional>(work: F) {
+        apply(work)
+    }
+}
+
+// A `for` loop knows the item's range.
+pub mod p130 {
+    fn half(n: u8) -> u8
+        requires { 0 < n }
+    {
+        (n - 1) / 2
+    }
+
+    pub fn case() -> Option<u8> {
+        for n in 1..9u8 {
+            return Some(half(n));
+        }
+        None
+    }
+}
+
+// The impl writes the trait's lifetimes.
+pub mod p131 {
+    pub trait Visit<'a> {
+        fn visit<V>(text: &'a str, visitor: &V);
+    }
+
+    impl<'a> Visit<'a> for u8 {
+        fn visit<V>(_: &'a str, _: &V) {}
+    }
+
+    fn apply<'a, T: Visit<'a>>(_: &'a T) {}
+
+    pub fn case() {
+        apply(&0u8)
+    }
+
+    pub trait Meet {
+        fn meet(&self, other: &u8);
+    }
+
+    impl Meet for u8 {
+        fn meet(&self, _: &u8) {}
+    }
+
+    pub fn hidden(it: &u8) -> &dyn Meet {
+        it
+    }
+}
+
+// Only one of the two traits is generic: the sink takes plain bytes.
+pub mod p132 {
+    pub trait Serialize {
+        fn serialize<S: Sink>(&self, sink: &S);
+    }
+
+    pub trait Sink {
+        fn put(&self, byte: u8);
+    }
+
+    impl Sink for u8 {
+        fn put(&self, _: u8) {}
+    }
+
+    impl Serialize for u8 {
+        fn serialize<S: Sink>(&self, sink: &S) {
+            sink.put(*self)
+        }
+    }
+
+    pub fn case(it: &u8) {
+        it.serialize(it)
+    }
+}
+
+// The callee's bound is for every lifetime too.
+pub mod p135 {
+    pub trait Pick<'a> {
+        fn pick<X>(&self, item: &X);
+    }
+
+    fn every<T: for<'a> Pick<'a>>(_: &T, _: &u8) {}
+
+    pub fn case<T: for<'a> Pick<'a>>(it: &T, number: &u8) {
+        every(it, number)
+    }
+}
+
+// The callee binds both lifetimes.
+pub mod p136 {
+    pub trait Join<'a, 'b> {
+        type Joined;
+    }
+
+    fn needs<T: for<'a, 'b> Join<'a, 'b>>(_: &u8) {}
+
+    pub fn case<T: for<'a, 'b> Join<'a, 'b>>(right: &u8) {
+        needs::<T>(right)
+    }
+}
+
+// A struct of one's own around the `Option` or the `char`.
+pub mod p137 {
+    pub struct Maybe(pub Option<u8>);
+    pub struct Letter(pub char);
+
+    fn apply<T: std::any::Any>() {}
+
+    pub fn case() {
+        apply::<Maybe>();
+        apply::<Letter>()
+    }
+}
+
+// `Lasting` is a supertrait.
+pub mod p138 {
+    pub trait Lasting: 'static {}
+
+    pub trait Counter {
+        fn count<T: Lasting>(&self, it: &T) -> u8;
+    }
+
+    pub trait Case: Lasting {
+        fn case<C: Counter>(&self, counter: &C) -> u8 {
+            counter.count(self)
+        }
+    }
+}
+
+// The last step is a function of its own, so nothing calls itself at another impl.
+pub mod p139 {
+    pub trait Run {
+        fn run(&self);
+    }
+
+    impl Run for u8 {
+        #[total]
+        fn run(&self) {}
+    }
+
+    #[total]
+    fn last<T: Run>() {}
+
+    #[total]
+    pub fn case<T: Run>(again: bool) {
+        if again {
+            last::<u8>();
+        } else {
+            last::<T>();
+        }
+    }
+}
+
+// The method calls a function on the type itself, with no bound.
+pub mod p140 {
+    pub trait Run {
+        fn run<T>(&self);
+    }
+
+    #[total]
+    fn help(_it: &u8) {}
+
+    impl Run for u8 {
+        #[total]
+        fn run<T>(&self) {
+            help(self)
+        }
+    }
+}
+
+// The impl has the default's method, written out.
+pub mod p141 {
+    pub trait Walk {
+        fn step(&self, again: bool);
+
+        #[total]
+        fn finish(&self) {
+            self.step(false)
+        }
+    }
+
+    impl Walk for u8 {
+        #[total]
+        fn step(&self, again: bool) {
+            if again {
+                self.finish();
+            }
+        }
+
+        #[total]
+        fn finish(&self) {}
+    }
+}
+
+// Partial, so it may not end. This gives up `#[total]`, and isn't a way to keep it.
+pub mod p142 {
+    pub trait Sink {
+        fn put<T>(&self, it: &T);
+    }
+
+    pub trait Serialize {
+        fn serialize<S: Sink>(&self, sink: &S);
+    }
+
+    pub fn case<T: Serialize, S: Sink>(it: &T, sink: &S) {
+        it.serialize(sink)
+    }
+}
+
+// The drop is for every lifetime.
+pub mod p143 {
+    pub struct Lent<'a>(&'a u8);
+
+    impl Drop for Lent<'_> {
+        fn drop(&mut self) {}
+    }
+
+    fn read(lent: &Lent<'_>) -> u8 {
+        *lent.0
+    }
+
+    pub fn case(lent: Lent<'static>) {
+        drop(move || read(&lent))
+    }
+}
+
+// `T` has the bound too.
+pub mod p144 {
+    pub unsafe trait Pool {
+        ghost heap: { specs.Model → specs.Model } = { λ it. it };
+
+        fn clear(&self);
+    }
+
+    pub struct Over<T>(T);
+
+    unsafe impl<T: Pool> Pool for Over<T> {
+        fn clear(&self) {}
+    }
+
+    fn apply<P: Pool>() {}
+
+    pub fn case<T: Pool>() {
+        apply::<Over<T>>()
+    }
+}

@@ -1,0 +1,17 @@
+Rattle compiler errors
+Copyright 2026 Shane Martin
+
+data/refusals.json quotes the limits, refused cases and error messages in
+Rattle's documentation and in its tests under
+compiler/proving/proof-terms/tests/unsupported. Many files under cases are
+modified versions of those cases.
+
+Rattle
+Copyright 2026 Anthropic PBC
+This product includes software developed at Anthropic PBC.
+https://github.com/anthropics/rattle
+Revision 3237c1496bb7566637d2bacf51c67d8c984d4e56
+Apache License, Version 2.0. See LICENSE.
+
+This project is independent of Anthropic. The compiler image is a separate
+build dependency, with its own notices, and isn't part of this source tree.

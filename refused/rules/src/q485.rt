@@ -1,0 +1,11 @@
+//! Line 485 of upstream's docs/REFERENCE.md at 3237c149; our code.
+pub trait Region {
+    type Place;
+}
+pub struct Map<R: Region>(R::Place);
+pub trait Survey<R: Region> {
+    fn map(&self) -> Map<R>;
+}
+pub fn case<R: Region>(it: &dyn Survey<R>) -> Map<R> {
+    it.map()
+}

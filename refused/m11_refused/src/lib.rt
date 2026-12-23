@@ -1,0 +1,5 @@
+pub fn half(n: u8) -> u8
+    ensures { result ≡ specs.Sizes.half n }
+{
+    n / 2
+}

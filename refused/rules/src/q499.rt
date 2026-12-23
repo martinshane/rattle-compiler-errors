@@ -1,0 +1,14 @@
+//! Line 499 of upstream's docs/REFERENCE.md at 3237c149; our code.
+fn send<T: Send + Drop>(_value: T) {}
+async fn pause() {}
+#[derive(Drop)]
+struct Lasting<T>(T);
+unsafe impl<T: 'static> Send for Lasting<T> {}
+async fn work(number: u8) {
+    let reads = Lasting(|| number);
+    pause().await;
+    let _number = (reads.0)();
+}
+pub fn case() {
+    send(work(1))
+}

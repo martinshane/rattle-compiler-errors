@@ -1,0 +1,11 @@
+pub fn keep(n: u8) -> u8
+    ghost limit: { ℕ }
+    requires { n < limit }
+    ensures { result < limit }
+{
+    n
+}
+
+pub fn all(n: Option<u8>) -> Option<u8> {
+    n.map(|n| keep(n))
+}

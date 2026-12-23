@@ -1,0 +1,7 @@
+from RattleOwnership.Formula use Definition
+from std.Option use none
+pub from RattleOwnership.Formula use ftrue
+pub from RattleOwnership.Model use Model
+
+abbrev pub owns_nothing {𝓁} : Definition {𝓁}
+owns_nothing = record { owned = λ _ _. ftrue; lent = λ _ _ _. ftrue; pinned = none }

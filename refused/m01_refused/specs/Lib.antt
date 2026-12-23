@@ -1,0 +1,6 @@
+from RattleGenerated.Prelude use ℕ
+
+pub second : ℕ → ℕ → ℕ
+second a b =
+    let pair = (a, b) in
+    pair.1

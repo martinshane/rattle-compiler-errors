@@ -1,0 +1,11 @@
+use std::marker::Model;
+
+pub struct Span {
+    pub start: usize,
+    pub end: usize,
+}
+
+impl Model for Span {
+    ghost Value = { specs.Span };
+    ghost Span = { λ start end. specs.pack start end };
+}

@@ -1,0 +1,12 @@
+pub trait Size {
+    #[total]
+    fn size(&self) -> usize;
+}
+
+pub struct Page;
+
+impl Size for Page {
+    fn size(&self) -> usize {
+        4096
+    }
+}

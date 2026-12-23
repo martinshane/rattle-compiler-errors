@@ -1,0 +1,367 @@
+//! What to write instead: one module for each limit in "Function pointers" and "Types" of
+//! upstream's compiler/proving/proof-terms/README.md at 3237c149. Each module is upstream's own
+//! refused case (tests/unsupported/calls/src/pointers.rt, early/src/pointers.rt and
+//! data/src/values.rt, Apache-2.0, Anthropic PBC) with a small change that gets a proof.
+//! `pN` is the README's line N.
+
+// `where fn(): Unconditional`, or `dyn Fn() + Unconditional`.
+pub mod p226 {
+    use core::marker::Unconditional;
+
+    pub struct Hook(fn());
+
+    pub fn into_field(run: fn()) -> Hook
+    where
+        fn(): Unconditional,
+    {
+        Hook(run)
+    }
+
+    pub struct DynHook<'a>(&'a (dyn Fn() + Unconditional));
+
+    pub fn dyn_into_field<'a>(run: &'a (dyn Fn() + Unconditional)) -> DynHook<'a> {
+        DynHook(run)
+    }
+
+    fn make() -> fn() {
+        || {}
+    }
+
+    pub fn beside_result(_run: fn())
+    where
+        fn(): Unconditional,
+    {
+        make();
+    }
+
+    pub trait Take {
+        fn take(run: fn());
+    }
+
+    impl Take for u8 {
+        fn take(_run: fn()) {}
+    }
+
+    pub fn into_method(run: fn())
+    where
+        fn(): Unconditional,
+    {
+        u8::take(run)
+    }
+}
+
+// The same `where`.
+pub mod p227 {
+    use core::marker::Unconditional;
+
+    fn nothing() {}
+
+    pub fn case(_run: fn()) -> fn()
+    where
+        fn(): Unconditional,
+    {
+        nothing
+    }
+}
+
+// `T: 'static`.
+pub mod p228 {
+    fn twin<T: Clone>(it: &T) -> T {
+        it.clone()
+    }
+
+    pub fn short<T: Clone + 'static>() -> fn(&T) -> T {
+        twin::<T>
+    }
+
+    pub trait Get {
+        fn get(&self) -> &u8;
+    }
+
+    fn get<T: Get>(it: &T) -> &u8 {
+        it.get()
+    }
+
+    pub fn lending<T: Get + 'static>() -> fn(&T) -> &u8 {
+        get::<T>
+    }
+}
+
+// The type parameter is marked, as it is unused.
+pub mod p229 {
+    fn ignore<#[may_dangle] T>(_it: *mut T) {}
+
+    pub fn case<'a>() -> fn(*mut &'a u8) {
+        ignore
+    }
+}
+
+// A closure that calls the function.
+pub mod p230 {
+    pub fn starred() -> fn() -> usize {
+        || core::mem::size_of::<u8>()
+    }
+
+    fn haunted()
+        ghost count: { ℕ }
+    {}
+
+    pub fn ghosts() -> fn() {
+        || haunted()
+    }
+
+    pub fn locking() -> fn(&std::sync::Mutex<u8>) -> std::sync::MutexGuard<'_, u8> {
+        |mutex| mutex.lock()
+    }
+}
+
+// A closure that calls the method.
+pub mod p231 {
+    pub trait Run {
+        fn run<U>();
+    }
+
+    pub fn case<T: Run + 'static>() -> fn() {
+        || T::run::<u8>()
+    }
+}
+
+// The bound holds for each lifetime.
+pub mod p232 {
+    pub trait Parse<'a> {
+        fn parse();
+    }
+
+    pub fn case<T: for<'a> Parse<'a> + 'static>() -> fn() {
+        || T::parse()
+    }
+}
+
+// The pointer binds `'b` too.
+pub mod p233 {
+    fn inner<'a, 'b>(outer: &'a &'b u8) -> &'a u8 {
+        *outer
+    }
+
+    pub fn case() -> for<'a, 'b> fn(&'a &'b u8) -> &'a u8 {
+        inner
+    }
+}
+
+// The callee takes the pointer itself.
+pub mod p234 {
+    fn call(run: fn())
+        requires { run-fn.pre run tt }
+        total_if { run-fn-is_total ≡ true }
+    {
+        run()
+    }
+
+    pub fn case(run: fn())
+        requires { run-fn.pre run tt }
+        total_if { run-fn-is_total ≡ true }
+    {
+        call(run)
+    }
+}
+
+// Only by giving up `#[total]`.
+pub mod p235 {
+    pub fn case() {
+        let _again: fn() = case;
+    }
+}
+
+// The arguments in an array.
+pub mod p236 {
+    fn long(_: [u8; 17])
+        ensures { ⊤ }
+    {}
+
+    pub fn case() {
+        let _long: fn([u8; 17]) = long;
+    }
+}
+
+// `fn() -> *const T`.
+pub mod p240 {
+    pub struct Maker<T>(core::marker::PhantomData<fn() -> *const T>);
+
+    pub fn case<'a>(maker: Maker<&'static u8>) -> Maker<&'a u8> {
+        maker
+    }
+}
+
+// The type binds the lifetime, so nothing has to change it.
+pub mod p241 {
+    pub fn case(f: for<'a> fn(&'a u8)) -> for<'a> fn(&'a u8) {
+        f
+    }
+}
+
+// The struct declares the bound. (Upstream's advice; a field must use `I` itself too.)
+pub mod p242 {
+    use core::marker::PhantomData;
+
+    pub struct Parser<'a, I: Iterator<Item = &'a u8>>(Option<I::Item>, PhantomData<I>);
+
+    pub fn case<'a, I: Iterator<Item = &'a u8>>(
+        parser: &Parser<'a, I>,
+        visit: fn(&Parser<'a, I>),
+    ) -> Option<&'a u8>
+        requires { visit-fn.pre visit parser }
+    {
+        visit(parser);
+        parser.0
+    }
+}
+
+pub trait Source {
+    type Item: Copy;
+}
+
+pub struct Holder<T: Source>(T::Item);
+
+impl<T: Source> Copy for Holder<T> {}
+
+impl<T: Source> Clone for Holder<T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+// A parameter holds one.
+pub mod p243 {
+    use super::{Holder, Source};
+
+    fn is_copy<T: Copy>(_: &T) {}
+
+    pub fn case<T: Source>(holder: Holder<T>) {
+        is_copy(&holder);
+    }
+}
+
+// The caller lends the struct.
+pub mod p244 {
+    pub fn case<C: below::Curve + Copy>(dot: &below::Dot<C>) -> &below::Dot<C> {
+        dot
+    }
+}
+
+// The `dyn` is opened in a function of its own.
+pub mod p245 {
+    use super::{Holder, Source};
+
+    pub trait Shape: Clone + Drop {}
+
+    fn twin(shape: &dyn Shape) {
+        shape.clone();
+    }
+
+    pub fn case<T: Source>(holder: &Holder<T>, shape: &dyn Shape) -> T::Item {
+        twin(shape);
+        holder.0
+    }
+}
+
+// The other crate has a method that reads the field.
+pub mod p246 {
+    pub fn recursive(chain: &below::Chain) -> u8 {
+        chain.shown()
+    }
+
+    pub fn modeled(modeled: &below::Modeled) -> u8 {
+        modeled.shown()
+    }
+}
+
+// The value that is hidden is in another function.
+pub mod p247 {
+    use super::Source;
+
+    fn hidden<S: Source>(item: S::Item) -> impl Copy {
+        Some(item)
+    }
+
+    fn first<S: Source<Item = u8>>() {
+        let _first = hidden::<S>(1);
+    }
+
+    pub fn case<S: Source<Item = u8>>() -> Option<u8> {
+        first::<S>();
+        Some(2)
+    }
+}
+
+// A function in place of the constant.
+pub mod p248 {
+    use core::mem::MaybeUninit;
+
+    pub fn blank() -> MaybeUninit<u8> {
+        MaybeUninit::uninit()
+    }
+}
+
+// A pointer in place of the number.
+pub mod p249 {
+    pub fn case(byte: &u8) -> *const u8 {
+        byte as *const u8
+    }
+}
+
+// The clause is on the functions, not in the struct.
+pub mod p250 {
+    pub struct Same<T> {
+        a: T,
+        b: T,
+    }
+
+    pub fn case<T>(same: &Same<T>) -> &T
+        requires { same.now.a ≡ same.now.b }
+        ensures { result.now ≡ same.now.b }
+    {
+        &same.a
+    }
+}
+
+// The struct is generic in the number.
+pub mod p251 {
+    pub struct Residue<const M: u64>(pub u64);
+
+    pub struct Point<const M: u64>(pub Residue<M>);
+
+    pub fn case(point: &Point<5_000_000_000>) -> u64 {
+        point.0.0
+    }
+
+    pub struct Far<const N: usize> {
+        pub first: [u8; N],
+        pub last: u8,
+    }
+
+    pub fn far(far: &Far<5_000_000_000>) -> &u8 {
+        &far.last
+    }
+}
+
+// A smaller array, and the rules for lists (`with_lists` in proofs/Lib.antt).
+pub mod p252 {
+    pub fn case() -> u8
+        ensures { result ≡ 1 }
+    {
+        let all = [1u8; 200_000];
+        all[150_000]
+    }
+}
+
+#[derive(Clone, Copy, Drop)]
+pub struct Eight<T>(T, T, T, T, T, T, T, T);
+
+// The value behind one `&mut`.
+pub mod p253 {
+    use super::Eight;
+
+    pub type Huge<T> = Eight<Eight<Eight<Eight<Eight<T>>>>>;
+
+    pub fn case(_huge: &mut Huge<u8>) {}
+}

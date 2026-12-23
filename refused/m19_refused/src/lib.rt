@@ -1,0 +1,5 @@
+pub fn wrap(n: u8) -> (u8,)
+    ensures { result.0 ≡ n }
+{
+    (n,)
+}

@@ -1,0 +1,12 @@
+fn half(n: u8) -> u8
+    ensures { result ≡ n / 2 }
+{
+    n / 2
+}
+
+pub fn quarter(n: u8) -> u8
+    ensures { result ≡ n / 2 / 2 }
+{
+    let once = half(n);
+    half(once)
+}

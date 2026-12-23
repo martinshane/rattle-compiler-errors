@@ -1,0 +1,4 @@
+from RattleGenerated.Prelude use ℕ, ◌+◌
+
+pub total : ℕ × ℕ × ℕ → ℕ
+total (a, (b, c)) = a + b + c

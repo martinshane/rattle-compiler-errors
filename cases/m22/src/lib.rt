@@ -1,0 +1,11 @@
+use std::marker::Model;
+
+pub struct Span {
+    pub len: usize,
+    start: usize,
+}
+
+impl Model for Span {
+    ghost Value = { ℕ × ℕ };
+    ghost Span = { λ len start. (start, len) };
+}

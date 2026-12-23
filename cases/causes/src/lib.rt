@@ -1,0 +1,212 @@
+//! Changes that get a proof, for the rest of the causes in upstream's compiler/proving/derivation/README.md at 3237c149,
+//! "When you prove by hand". `dN` is line N. The refused versions, which are ours, are in
+//! `../../../refused/causes_refused`.
+
+#[derive(Drop)]
+pub struct Small {
+    pub value: u8,
+    ghost is_small: { value < 10 },
+}
+
+// The loan is used before the enum is matched again or overwritten.
+pub mod d198 {
+    pub fn matched(pair: &mut (u8, u8)) {
+        let it = Some(pair);
+        if let Some((first, _)) = it {
+            *first = 1;
+            if let None = it {
+                return;
+            }
+        }
+    }
+
+    pub fn replaced<'a>(it: &mut Option<&'a mut (u8, u8)>, pair: &'a mut (u8, u8)) {
+        if let Some((first, _)) = it {
+            *first = 1;
+            *it = Some(pair);
+        }
+    }
+}
+
+// A new value goes in a new variable.
+pub mod d200 {
+    use core::marker::PhantomPinned;
+
+    #[derive(Drop)]
+    pub struct Timer {
+        pub left: u8,
+        pub hold: PhantomPinned,
+    }
+
+    fn reset(_timer: &pin mut Timer) {}
+
+    pub fn case() {
+        let mut timer = Timer { left: 0, hold: PhantomPinned };
+        reset(&pin mut timer);
+        let mut timer = Timer { left: 1, hold: PhantomPinned };
+        reset(&pin mut timer);
+    }
+}
+
+// Each path makes its own loan.
+pub mod d201 {
+    use std::marker::PhantomData;
+
+    #[derive(Drop)]
+    pub struct Fixed<'a>(&'a mut u8, PhantomData<fn(&'a u8) -> &'a u8>);
+
+    pub fn case<'a>(byte: &'a mut u8, early: bool) -> Fixed<'a> {
+        if early {
+            return Fixed(byte, PhantomData);
+        }
+        *byte = 1;
+        Fixed(byte, PhantomData)
+    }
+}
+
+// The loan is used before the array's scope ends.
+pub mod d211 {
+    pub fn case(one: &mut (u8, u8), two: &mut (u8, u8))
+        ensures { two.new.0 ≡ 7 }
+    {
+        let mut all = [one, two];
+        all[1].0 = 7;
+        let first = &mut all[0].0;
+        *first = 1;
+    }
+}
+
+// The element is borrowed once.
+pub mod d215 {
+    use super::Small;
+
+    pub fn case(all: &mut Vec<Small>)
+        requires { 0 < length all.old }
+    {
+        let item = &mut all[0];
+        item.value = 50;
+        item.value = 1;
+    }
+}
+
+// The code chooses between the whole values, and then borrows the field.
+pub mod d216 {
+    use super::Small;
+
+    pub fn overwritten<'a>(mut it: &'a mut Small, two: &'a mut Small) {
+        let field = &mut it.value;
+        *field = 3;
+        it = two;
+        it.value = 4;
+    }
+
+    pub fn joined(one: &mut Small, other: &mut Small, flag: bool) {
+        let all = if flag { one } else { other };
+        let field = &mut all.value;
+        *field = 3;
+    }
+}
+
+// The loan ends inside each branch.
+pub mod d217 {
+    use super::Small;
+
+    fn change(it: &mut Small) {
+        it.value = 4;
+    }
+
+    pub fn case(flag: bool) -> u8
+        ensures { result < 10 }
+    {
+        let mut one = Small { value: 0 };
+        let mut spare = Small { value: 0 };
+        if flag {
+            one.value = 1;
+            change(&mut spare);
+        } else {
+            change(&mut one);
+        }
+        one.value
+    }
+}
+
+// The branch changes just the field.
+pub mod d219 {
+    use core::marker::Model;
+
+    #[derive(Drop)]
+    pub struct Pair {
+        count: u8,
+        hint: u8,
+    }
+
+    impl Model for Pair {
+        ghost Value = { ℕ };
+        ghost Pair = { λ count hint. count };
+    }
+
+    pub fn case(flag: bool) -> u8
+        ensures { result ≡ 2 }
+    {
+        let mut pair = Pair { count: 1, hint: 2 };
+        pair.hint = 2;
+        if flag {
+            pair.count = 3;
+            pair.hint = 2;
+        }
+        pair.hint
+    }
+}
+
+// The body reads the field.
+pub mod d220 {
+    pub enum Held {
+        One(super::Small),
+        Nothing,
+    }
+
+    pub fn case(held: &Held)
+        ensures { specs.AllSmall held.now }
+    {
+        if let Held::One(small) = held {
+            let _seen = small.value;
+        }
+    }
+}
+
+// The arms for the empty variants are written out.
+pub mod d222 {
+    use core::convert::Infallible;
+
+    pub enum Reply {
+        Byte(u8),
+        Never(Infallible),
+        Neither(Infallible),
+    }
+
+    pub fn case(reply: Reply) -> u8 {
+        match reply {
+            Reply::Byte(byte) => byte,
+            Reply::Never(never) => match never {},
+            Reply::Neither(never) => match never {},
+        }
+    }
+
+    // One may be left out.
+    pub fn one(reply: Result<u8, Infallible>) -> u8 {
+        match reply {
+            Ok(byte) => byte,
+        }
+    }
+}
+
+// Nothing else uses the flag, so it needn't be atomic.
+pub mod d225 {
+    pub fn case() -> u8
+        ensures { result ≡ 1 }
+    {
+        let mut flag = 0;
+        flag = 1;
+        flag
+    }
+}

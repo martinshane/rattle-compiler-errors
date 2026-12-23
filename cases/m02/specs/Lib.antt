@@ -1,0 +1,9 @@
+from RattleGenerated.Prelude use None, Option, Some, ℕ
+
+abbrev pub Reads : Option ℕ → Type 0
+Reads None = ℕ → ℕ
+Reads (Some n) = ℕ
+
+pub reads : (o : Option ℕ) → Reads o
+reads None = λ n. n
+reads (Some n) = n

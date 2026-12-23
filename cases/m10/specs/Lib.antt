@@ -1,0 +1,6 @@
+from RattleGenerated.Prelude use List, [], length, ℕ
+
+pub none_yet : ℕ
+none_yet =
+    let nil : List ℕ = [] in
+    length nil

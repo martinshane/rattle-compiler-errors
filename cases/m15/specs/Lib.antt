@@ -1,0 +1,11 @@
+from RattleGenerated.Prelude use List, [], ℕ, ⊤, ◌≤◌, ◌∷◌
+
+abbrev pub Fit : ℕ → List ℕ → Type 0
+Fit limit [] = ⊤
+Fit limit (x ∷ rest) = (x ≤ limit) × Fit limit rest
+
+still_fit : {limit : ℕ} → {xs : List ℕ} → Fit limit xs → Fit limit xs
+still_fit fit = fit
+
+pub none_fit : (limit : ℕ) → Fit limit [] → Fit limit []
+none_fit limit fit = still_fit {limit = limit} {xs = []} fit

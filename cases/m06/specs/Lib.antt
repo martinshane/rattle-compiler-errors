@@ -1,0 +1,8 @@
+from RattleGenerated.Prelude use ℕ, ◌≡◌
+from std.Path use sym
+
+is_three : {pair : ℕ × ℕ} → pair.0 ≡ 3 → 3 ≡ pair.0
+is_three is = sym is
+
+pub three : (pair : ℕ × ℕ) → pair.0 ≡ 3 → 3 ≡ pair.0
+three pair is = is_three {pair = pair} is

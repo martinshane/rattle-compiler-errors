@@ -1,0 +1,6 @@
+//! Line 511 of upstream's docs/REFERENCE.md at 3237c149; our code.
+pub trait Pair {
+    type X;
+    type Y;
+}
+pub fn case<A: Pair<X = B::Y>, B: Pair<X = A::Y>>(_a: &A, _b: &B) {}

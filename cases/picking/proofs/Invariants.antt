@@ -1,0 +1,21 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.picking.crate.given use
+    p368-now-given, p369-by_value-given, p371-first-given, p371-second-given, p372-case-given
+
+-- A pick may read an argument here.
+abbrev pub p368-now {𝓁} : p368-now-given {𝓁}
+p368-now = record { exactly-ghosts = λ now. record { picked = now.value } }
+
+abbrev pub p369-by_value {𝓁} : p369-by_value-given {𝓁}
+p369-by_value = record { Brand-Key = λ now. record { key = now.value; is-large = tt } }
+
+abbrev pub p371-first {𝓁} : p371-first-given {𝓁}
+p371-first = record { Brand-Key = record { key = 1; is-large = tt } }
+
+abbrev pub p371-second {𝓁} : p371-second-given {𝓁}
+p371-second = record { Brand-Key = record { key = 2; is-large = tt } }
+
+abbrev pub p372-case {𝓁} : p372-case-given {𝓁}
+p372-case = record { Brand-Key = record { key = 0; is-large = tt } }

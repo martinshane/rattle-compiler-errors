@@ -1,0 +1,9 @@
+//! Line 487 of upstream's docs/REFERENCE.md at 3237c149; our code.
+async fn pause() {}
+pub fn case() {
+    let mut future = pause();
+    let mut go = || {
+        let _held = &pin mut future;
+    };
+    go()
+}

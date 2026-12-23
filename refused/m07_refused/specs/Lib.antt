@@ -1,0 +1,7 @@
+from RattleGenerated.Prelude use ℕ, ◌-◌
+
+less : {a : ℕ} → {b : ℕ} → ℕ
+less {a} {b} = a - b
+
+pub five : ℕ
+five = less {b = 2} {a = 7}

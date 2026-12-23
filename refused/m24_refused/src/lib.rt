@@ -1,0 +1,7 @@
+pub async fn half(n: u8) -> u8
+    ghost limit: { ℕ }
+    requires { n < limit }
+    ensures { result < limit }
+{
+    n / 2
+}

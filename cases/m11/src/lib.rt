@@ -1,0 +1,7 @@
+ghost { from Rattle.m11.specs.Sizes use half as half_of };
+
+pub fn half(n: u8) -> u8
+    ensures { result ≡ half_of n }
+{
+    n / 2
+}

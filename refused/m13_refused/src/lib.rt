@@ -1,0 +1,5 @@
+pub fn same(data: u8) -> u8
+    ensures { result ≡ data }
+{
+    data
+}

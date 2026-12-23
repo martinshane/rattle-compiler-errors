@@ -1,0 +1,332 @@
+//! What to write instead: one module for each limit in "Borrows", "Async functions" and
+//! "Invariants" of upstream's compiler/proving/proof-terms/README.md at 3237c149. Each module is
+//! upstream's own refused case (tests/unsupported/borrows/src/lib.rt, calls/src/locks.rt and
+//! early/src/futures.rt, Apache-2.0, Anthropic PBC) with a small change that gets a proof.
+//! `pN` is the README's line N.
+
+pub struct Positive {
+    value: u8,
+    spare: u8,
+    grid: [[u8; 2]; 2],
+    ghost is_positive: { 0 < value },
+}
+
+async fn pause() {}
+
+// The borrow is made inside the branch that returns.
+pub mod p215 {
+    use std::rc::Rc;
+
+    pub fn in_vec(value: &mut u8, is_early: bool) -> Vec<&u8> {
+        if is_early {
+            return vec![&*value];
+        }
+        *value = 1;
+        Vec::new()
+    }
+
+    pub fn in_rc(value: &mut u8, is_early: bool) -> Rc<&u8> {
+        if is_early {
+            return Rc::new(&*value);
+        }
+        *value = 1;
+        Rc::new(&*value)
+    }
+
+    pub struct View<'a>(&'a u8);
+
+    fn view(_: &u8) -> &View<'_> {
+        loop {}
+    }
+
+    pub fn behind_shared(value: &mut u8, is_early: bool) -> &View<'_> {
+        if is_early {
+            return view(value);
+        }
+        *value = 1;
+        view(value)
+    }
+}
+
+// A second variable.
+pub mod p216 {
+    use core::cell::Cell;
+
+    pub fn case(given: &u8, local: u8, is_early: bool, is_set: bool) -> Cell<&u8> {
+        let cell = Cell::new(given);
+        if is_early {
+            return cell;
+        }
+        if is_set {
+            let _second = Cell::new(&local);
+        }
+        Cell::new(given)
+    }
+}
+
+// One lifetime.
+pub mod p217 {
+    pub fn case<'a>(value: &'a mut &'a u8) -> &'a mut &'a u8 {
+        value
+    }
+}
+
+// Without the mark.
+pub mod p218 {
+    pub struct Watch<'a>(&'a u8);
+
+    impl Watch<'_> {
+        fn stop(&mut self) {}
+    }
+
+    impl<'a> Drop for Watch<'a> {
+        fn drop(&mut self) {
+            self.stop()
+        }
+    }
+
+    struct Guard<'a>(&'a u8);
+
+    impl Drop for Guard<'_> {
+        fn drop(&mut self) {
+            let _read = *self.0;
+        }
+    }
+
+    pub struct Wrapping<'a>(&'a u8);
+
+    impl<'a> Drop for Wrapping<'a> {
+        fn drop(&mut self) {
+            let _guard = Some(Guard(self.0));
+        }
+    }
+}
+
+// The callee has the mark too; a call through a bound has neither.
+pub mod p219 {
+    pub struct Holder<T>(*const T);
+
+    fn look<#[may_dangle] T>(_it: *const T) {}
+
+    unsafe impl<#[may_dangle] T> Drop for Holder<T> {
+        fn drop(&mut self) {
+            look(self.0)
+        }
+    }
+
+    pub trait Look {
+        fn look<T>(it: *const T);
+    }
+
+    pub fn case<T, L: Look>(it: *const T) {
+        L::look(it)
+    }
+}
+
+// Without the mark.
+pub mod p220 {
+    pub trait Visit<T> {
+        fn visit(&self, it: &T);
+    }
+
+    pub struct Holder<T, V>(T, V);
+
+    impl<T: Drop, V: Visit<T> + Drop> Drop for Holder<T, V> {
+        fn drop(&mut self) {
+            self.1.visit(&self.0)
+        }
+    }
+
+    pub struct Items<'a, I: Iterator, V>(&'a I::Item, V);
+
+    impl<'a, I: Iterator, V: Drop> Drop for Items<'a, I, V>
+    where
+        V: Visit<I::Item>,
+    {
+        fn drop(&mut self) {
+            self.1.visit(self.0)
+        }
+    }
+}
+
+// Without the mark.
+pub mod p221 {
+    pub struct Items<'a, I: Iterator>(&'a I::Item, fn(&I::Item));
+
+    impl<'a, I: Iterator> Drop for Items<'a, I> {
+        fn drop(&mut self) {
+            (self.1)(self.0)
+        }
+    }
+
+    pub struct Holder<T>(T, fn(&T));
+
+    impl<T: Drop> Drop for Holder<T> {
+        fn drop(&mut self) {
+            let (it, visit) = (&self.0, self.1);
+            let _later = move || visit(it);
+        }
+    }
+
+    fn apply<T, F: Fn(&T) + Unconditional>(visit: &F, it: &T) {
+        visit(it)
+    }
+
+    pub fn as_closure<T>(holder: &Holder<T>) {
+        apply(&holder.1, &holder.0)
+    }
+
+    pub fn of_dyn<T>(visitor: &dyn super::p220::Visit<T>, it: &T) {
+        let _later = async move { visitor.visit(it) };
+    }
+}
+
+// The guard reads what the arm has bound.
+pub mod p222 {
+    pub fn case(all: Option<[Option<u8>; 1]>) -> u8 {
+        match all {
+            Some([Some(first)]) if first == 3 => first,
+            _ => 0,
+        }
+    }
+}
+
+// A plain function boxes the future as a `dyn`.
+pub mod p257 {
+    use std::future::Future;
+    use std::pin::Pin;
+
+    fn boxed<'a, T>(value: &'a T) -> Pin<Box<dyn Future<Output = ()> + Drop + 'a>> {
+        Box::pin(generic(value))
+    }
+
+    pub async fn generic<T>(value: &T) {
+        boxed(value).await
+    }
+
+    fn boxed_dyn<'a>(step: &'a dyn Fn()) -> Pin<Box<dyn Future<Output = ()> + Drop + 'a>> {
+        Box::pin(with_dyn(step))
+    }
+
+    pub async fn with_dyn(step: &dyn Fn()) {
+        boxed_dyn(step).await
+    }
+}
+
+// A plain function boxes one of the futures.
+pub mod p260 {
+    use std::future::Future;
+    use std::pin::Pin;
+
+    pub async fn even() {
+        boxed_odd().await
+    }
+
+    fn boxed_odd() -> Pin<Box<dyn Future<Output = ()> + Drop>> {
+        Box::pin(odd())
+    }
+
+    pub async fn odd() {
+        Box::pin(even()).await
+    }
+}
+
+// The loop is an `async fn` of its own.
+pub mod p261 {
+    async fn turns(value: &mut u8, repeats: bool) {
+        while repeats {
+            crate::pause().await;
+            *value = 0;
+        }
+    }
+
+    pub async fn case(value: &mut u8, repeats: bool) {
+        turns(value, repeats).await;
+        *value = 1;
+    }
+}
+
+// Two variables, so that none is partly moved.
+pub mod p262 {
+    pub async fn case(mut number: u8, is_done: bool) {
+        let target = &mut number;
+        let text = String::new();
+        drop(text);
+        crate::pause().await;
+        if is_done {
+            return;
+        }
+        *target = 1;
+        crate::pause().await;
+    }
+}
+
+// The future holds the mutex, not its guard.
+pub mod p263 {
+    use std::sync::Mutex;
+
+    async fn keep(_mutex: &Mutex<u8>) {}
+
+    fn share<T: Sync>(_it: &T) {}
+
+    pub fn case(mutex: &Mutex<u8>) {
+        share(&keep(mutex))
+    }
+}
+
+// The trait says that the future is `Send`.
+pub mod p264 {
+    pub trait Handler {
+        fn handle(&self) -> impl std::future::Future<Output = ()> + Send + Drop;
+    }
+
+    impl Handler for u8 {
+        async fn handle(&self) {}
+    }
+
+    async fn once<H: Handler>(handler: &H) {
+        handler.handle().await
+    }
+
+    fn sent<T: Send + Drop>(_: T) {}
+
+    pub fn case() {
+        sent(once(&1u8))
+    }
+}
+
+// The branches choose the element.
+pub mod p293 {
+    pub fn case(all: &mut [crate::Positive; 2], is_first: bool) {
+        let chosen = if is_first { &mut all[0] } else { &mut all[1] };
+        let spare = &mut chosen.spare;
+        *spare = 1;
+    }
+}
+
+// `*all[i]` is borrowed first.
+pub mod p294 {
+    pub fn case(all: &mut [&mut crate::Positive; 2]) {
+        let element = &mut *all[0];
+        let spare = &mut element.spare;
+        *spare = 1;
+    }
+}
+
+// The same, before the two indices.
+pub mod p295 {
+    pub fn case(all: &mut [&mut crate::Positive; 2]) {
+        let element = &mut *all[0];
+        element.grid[0][0] = 1;
+    }
+}
+
+// The other borrow ends first.
+pub mod p296 {
+    pub fn case(all: &mut [(&mut crate::Positive, u8); 2]) {
+        let other = &mut all[0].1;
+        *other = 1;
+        let element = &mut *all[1].0;
+        element.spare = 1;
+    }
+}

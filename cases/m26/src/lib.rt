@@ -1,0 +1,7 @@
+pub fn check(n: u8)
+    panics_only_if { n ≡ 0 }
+{
+    if n == 0 {
+        panic!();
+    }
+}

@@ -1,0 +1,9 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+use Rattle.m14.crate.needs as needs
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+pub quarter-returns {𝓁} : needs.quarter-returns-goal {𝓁}
+quarter-returns known =
+    rw (known.half-once.ensures.value) at known.half.ensures.value

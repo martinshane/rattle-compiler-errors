@@ -1,0 +1,9 @@
+//! Line 508 of upstream's docs/REFERENCE.md at 3237c149; our code.
+use std::any::TypeId;
+pub struct S<I: Iterator>(I::Item);
+pub fn case<I: Iterator + 'static>() -> TypeId
+where
+    I::Item: 'static,
+{
+    TypeId::of::<S<I>>()
+}

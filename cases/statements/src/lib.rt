@@ -1,0 +1,107 @@
+//! What to write instead, for the limits in "Starred clauses and proofs by hand" that the other crates here left
+//! open, and for a proof by hand beside an open `dyn`. Each module is upstream's own refused case
+//! (compiler/proving/proof-terms/tests/unsupported at 3237c149, Apache-2.0, Anthropic PBC) with a small change that
+//! gets a proof. `pN` is line N of upstream's compiler/proving/proof-terms/README.md.
+
+/// The one statement here that is proved by hand. It is upstream's `through_a_pointer`, from its example `hands`.
+fn store(target: &mut u8, value: u8)
+    ensures { target.new ≡ value }
+{
+    let mut place = *target;
+    'raw: {
+        let pointer = &raw mut place;
+        unsafe { *pointer = value; }
+    }
+    *target = place;
+}
+
+// The pointer is only made in `store`, where no `dyn` is open.
+pub mod p186 {
+    pub trait Shape: Clone + Drop {}
+
+    pub fn case(shape: &dyn Shape, mut byte: u8) -> u8
+        ensures { result ≡ 1 }
+    {
+        let _twin = shape.clone();
+        super::store(&mut byte, 1);
+        byte
+    }
+}
+
+// A reference to room for the value, in place of a raw pointer.
+pub mod p359 {
+    use core::mem::MaybeUninit;
+
+    pub fn case<T: Drop>(target: &mut MaybeUninit<T>, value: T)
+        ensures { target.new ≡ Some value }
+    {
+        target.write(value);
+    }
+}
+
+// The statement by hand is in a function of its own, which borrows the variable.
+pub mod p360 {
+    pub fn case(mut item: Box<u8>, is_early: bool) {
+        if is_early {
+            super::store(&mut *item, 1);
+            drop(item);
+        }
+    }
+}
+
+// The same, so the call that does IO isn't in the statement.
+pub mod p361 {
+    pub fn case(byte: &mut u8)
+        ensures io { io.new ≡ io.old }
+    {
+        super::store(byte, 1);
+        case(byte);
+    }
+}
+
+// The same, so the loop isn't in the statement.
+pub mod p362 {
+    pub fn case(byte: &mut u8) {
+        super::store(byte, 1);
+        loop {}
+    }
+}
+
+// The same, for a type that is `Unpin`.
+pub mod p363 {
+    use core::marker::Unpin;
+
+    pub fn case(item: u8) {
+        let pin mut kept = item;
+        let first = &pin mut kept;
+        super::store(&mut *first, 1);
+    }
+
+    #[derive(Drop)]
+    pub struct Task {
+        left: u8,
+    }
+
+    impl Unpin for Task {}
+
+    impl Task {
+        pub fn case(pin self) {
+            super::store(&mut self.left, 1);
+        }
+    }
+}
+
+// The method takes a `&pin mut self`.
+pub mod p364 {
+    #[derive(Drop)]
+    pub struct Task;
+
+    impl Task {
+        pub fn case(&pin mut self)
+            requires* { specs.ftrue }
+        {
+            let pin mut next = Task;
+            (&pin mut next).case();
+        }
+    }
+}

@@ -1,0 +1,305 @@
+//! What to write instead: limits in upstream's docs/REFERENCE.md at 3237c149, by line. The refused versions are in
+//! `../../../refused/rules`. Some lines state no limit; their form is simply used here.
+
+pub mod q481 {
+    pub fn case<F: Fn(u8) -> u8 + Unconditional>(work: &F) -> u8 {
+        work(3)
+    }
+}
+
+pub mod q482 {
+    #[derive(PartialEq)]
+    pub struct Point(pub u8, pub u8);
+}
+
+pub mod q484 {
+    pub struct Guard<T>(*const T);
+    fn helper<#[may_dangle] T>() {}
+    unsafe impl<#[may_dangle] T> Drop for Guard<T> {
+        fn drop(&mut self) {
+            helper::<T>()
+        }
+    }
+}
+
+pub mod q485 {
+    pub trait Region {
+        type Place;
+    }
+    pub struct Map<Place>(Place);
+    pub trait Survey<R: Region<Place = Place>, Place> {
+        fn map(&self) -> Map<Place>;
+    }
+    pub fn case<R: Region<Place = Place>, Place>(it: &dyn Survey<R, Place>) -> Map<Place> {
+        it.map()
+    }
+}
+
+pub mod q487 {
+    async fn pause() {}
+    pub fn case() {
+        let mut future = pause();
+        let pinned = &pin mut future;
+        let go = move || {
+            let _held = pinned;
+        };
+        go()
+    }
+}
+
+pub mod q488 {
+    async fn run(_job: u8) {}
+    pub async fn case() {
+        let named = run;
+        named(5).await
+    }
+}
+
+pub mod q489 {
+    async fn pause() {}
+    pub fn case() {
+        let _held = std::pin::pin!(pause());
+    }
+}
+
+pub mod q491 {
+    pub fn case(it: &pin mut u8) -> u8 {
+        let shared: &pin const u8 = it;
+        let plain: &u8 = shared;
+        *plain
+    }
+}
+
+pub mod q492 {
+    pub fn case(it: &pin mut [u8; 3]) -> usize {
+        let all: &pin const [u8] = it;
+        all.len()
+    }
+}
+
+pub mod q493 {
+    struct Linear;
+    async fn pause() {}
+    pub async fn case() {
+        let it = Linear;
+        let Linear = it;
+        pause().await;
+    }
+}
+
+pub mod q494 {
+    #[derive(Drop)]
+    pub struct Token;
+    pub fn case(it: Token) {
+        let _future = async move {
+            let Token = it;
+        };
+    }
+}
+
+pub mod q495 {
+    pub async fn case() -> u8 {
+        let same = async |dial: &u8| *dial;
+        let dial = 3u8;
+        same(&dial).await
+    }
+}
+
+pub mod q498 {
+    use std::rc::Rc;
+    fn send<T: Send + Drop>(_value: T) {}
+    async fn pause() {}
+    async fn work() -> u8 {
+        let byte = {
+            let shared = Rc::new(1u8);
+            *shared
+        };
+        pause().await;
+        byte
+    }
+    pub fn case() {
+        send(work())
+    }
+}
+
+pub mod q500 {
+    fn number() -> impl Drop + Unpin {
+        1u8
+    }
+    fn free<T: Unpin + Drop>(_value: T) {}
+    pub fn case() {
+        free(number())
+    }
+}
+
+pub mod q502 {
+    use std::cell::Cell;
+    fn send<T: Send + Drop>(_value: T) {}
+    async fn write(_name: &u8) {}
+    #[derive(Drop)]
+    struct Connection(u8, Cell<u8>);
+    impl Connection {
+        fn name(&self) -> &u8 {
+            &self.0
+        }
+    }
+    async fn work() {
+        let mut connection = Connection(1, Cell::new(2));
+        write((&mut connection).name()).await;
+        connection.0 = 3;
+    }
+    pub fn case() {
+        send(work())
+    }
+}
+
+pub mod q503 {
+    pub async fn case(left: u8) -> u8 {
+        let mut left = left;
+        while left != 0 {
+            left = left - 1;
+        }
+        left
+    }
+}
+
+pub mod q505 {
+    fn send<T: Send>(_value: &T) {}
+    struct Lasting<T>(*const T);
+    unsafe impl<T> Send for Lasting<T> {}
+    pub struct Node {
+        next: Option<Box<Node>>,
+        held: Lasting<u8>,
+    }
+    pub fn case(node: &Node) {
+        send(node)
+    }
+}
+
+pub mod q506 {
+    pub async fn f() {}
+    pub mod f {
+        pub fn later() -> u8 {
+            1
+        }
+    }
+}
+
+pub mod q507 {
+    pub trait T0 {}
+    pub trait T1 {}
+    pub trait T2 {}
+    pub trait T3 {}
+    pub trait T4 {}
+    pub trait T5 {}
+    pub trait T6 {}
+    pub trait T7 {}
+    pub trait T8 {}
+    pub trait T9 {}
+    pub trait T10 {}
+    pub trait T11 {}
+    pub trait T12 {}
+    pub trait T13 {}
+    pub trait T14 {}
+    pub trait T15 {}
+    pub trait T16 {}
+    pub trait All: T0 + T1 + T2 + T3 + T4 + T5 + T6 + T7 + T8 + T9 + T10 + T11 + T12 + T13 + T14 + T15 + T16 {}
+    pub fn case(_it: &dyn All) {}
+}
+
+pub mod q508 {
+    use std::any::TypeId;
+    #[derive(Drop)]
+    pub struct S(u8);
+    pub fn case() -> TypeId {
+        TypeId::of::<S>()
+    }
+}
+
+pub mod q511 {
+    pub trait Pair {
+        type X;
+        type Y;
+    }
+    pub fn case<T, A: Pair<X = B::Y, Y = T>, B: Pair<X = T>>(_a: &A, _b: &B) {}
+}
+
+pub mod q512 {
+    #[derive(Drop)]
+    pub struct Count(u8);
+    impl Iterator for Count {
+        type Item = u8;
+        fn next(&mut self) -> Option<u8> {
+            None
+        }
+        fn size_hint(&self) -> (usize, Option<usize>) {
+            (0, None)
+        }
+    }
+}
+
+pub mod q513 {
+    pub trait Fill<X> {
+        fn fill(&self) -> X;
+    }
+    impl Fill<u8> for u16 {
+        fn fill(&self) -> u8 {
+            1
+        }
+    }
+    fn call<F: Fill<X>, X>(it: &F) -> X {
+        it.fill()
+    }
+    pub fn case<T: Drop>(it: &u16)
+    where
+        u16: Fill<T>,
+    {
+        let _value: T = call(it);
+    }
+}
+
+pub mod q514 {
+    pub fn case<'a>(all: &'a mut Option<u8>) -> &'a mut u8 {
+        if let Some(it) = all {
+            return it;
+        }
+        *all = Some(1);
+        match all {
+            Some(it) => it,
+            None => loop {},
+        }
+    }
+}
+
+/// What stands in for the language's missing parts (lines 520 and 521).
+pub mod r520 {
+    use std::sync::atomic::{AtomicU8, Ordering};
+
+    static COUNT: AtomicU8 = AtomicU8::new(0);
+
+    /// For `static mut`.
+    pub fn count() -> u8 {
+        COUNT.load(Ordering::Relaxed)
+    }
+
+    /// For a `union` that reads a number's bytes.
+    pub fn bytes(word: u32) -> [u8; 4] {
+        word.to_le_bytes()
+    }
+
+    /// For `repr(packed)`: the bytes, written out.
+    pub fn head(kind: u8, size: u32) -> [u8; 5] {
+        let [a, b, c, d] = size.to_le_bytes();
+        [kind, a, b, c, d]
+    }
+
+    /// For `repr(C)` on an enum with no fields.
+    #[repr(u32)]
+    pub enum Kind {
+        A,
+        B,
+    }
+
+    /// For `include_bytes!`, if the file is UTF-8.
+    pub const TEXT: &[u8] = include_str!("lib.rt").as_bytes();
+}

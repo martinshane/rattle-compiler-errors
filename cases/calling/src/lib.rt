@@ -1,0 +1,307 @@
+//! What to write instead: one module for each limit in "Calling through a `dyn`" of upstream's
+//! compiler/proving/proof-terms/README.md at 3237c149. Each module is upstream's own refused
+//! case (tests/unsupported/dyns/src/calling.rt, Apache-2.0, Anthropic PBC) with a small change
+//! that gets a proof. `pN` is the README's line N.
+
+// The trait takes the type, not the method.
+pub mod p169 {
+    pub trait Sink<T> {
+        fn put(&self, it: &T);
+    }
+
+    pub fn case(sink: &dyn Sink<bool>) {
+        sink.put(&true)
+    }
+}
+
+// The method isn't `final`.
+pub mod p170 {
+    pub trait Source<T> {
+        fn skip(&self) {}
+    }
+
+    pub fn case(source: &dyn Source<&u8>) {
+        source.skip()
+    }
+}
+
+// The trait has the type itself, or takes the argument in a method.
+pub mod p171 {
+    pub trait Typed: Clone + Drop {
+        type Item;
+
+        fn skip(&self);
+    }
+
+    pub fn typed(shape: &dyn Typed<Item = u8>) {
+        shape.clone();
+    }
+
+    pub trait Takes: Clone + Drop {
+        fn take(&self, it: u8);
+    }
+
+    pub fn takes(shape: &dyn Takes) {
+        shape.clone();
+    }
+}
+
+// An `async` body.
+pub mod p172 {
+    use core::future::Future;
+
+    pub trait Store {
+        fn get(&self) -> impl Future<Output = u8> + Drop;
+    }
+
+    pub async fn case(store: &dyn Store) -> u8 {
+        store.get().await
+    }
+}
+
+// The call comes after the lock.
+pub mod p173 {
+    use std::sync::{Leveled, Mutex};
+
+    pub trait Named {
+        fn name(&self);
+    }
+
+    pub fn case(mutex: &Mutex<bool, Leveled>, it: &dyn Named)
+        requires { CallsEnd this-call it.now }
+    {
+        let guard = mutex.lock();
+        guard.unlock();
+        it.name();
+    }
+}
+
+// A generic function.
+pub mod p174 {
+    use core::marker::Unconditional;
+
+    #[total]
+    pub fn boxed<F: FnOnce() + Unconditional>(job: F) {
+        job()
+    }
+}
+
+// The call has a function of its own.
+pub mod p175 {
+    pub trait Count {
+        fn count(&self);
+
+        final fn twice(&self) {}
+    }
+
+    impl Count for &u8 {
+        fn count(&self) {}
+    }
+
+    fn twice(it: &dyn Count) {
+        it.twice();
+    }
+
+    pub fn case(again: bool) {
+        let mut number = 1u8;
+        let mut borrow = &number;
+        while again {
+            twice(&borrow);
+            number = 2;
+            borrow = &number;
+        }
+    }
+}
+
+// A generic function.
+pub mod p176 {
+    pub trait Shape: Clone + Drop {
+        ghost sides: { ℕ } = { 0 };
+    }
+
+    #[total]
+    pub fn case<T: Shape>(shape: &T) {
+        shape.clone();
+    }
+}
+
+// The ghost member has a default.
+pub mod p177 {
+    pub trait Limited {
+        ghost limit: { ℕ } = { 0 };
+
+        fn get(&self);
+    }
+
+    pub struct Holder<'a>(&'a dyn Limited);
+
+    pub fn case(holder: &Holder<'_>) {
+        holder.0.get()
+    }
+}
+
+// A generic function.
+pub mod p178 {
+    pub trait Sink {
+        fn put(&self)
+            ghost count: { ℕ };
+    }
+
+    pub fn case<S: Sink>(sink: &S) {
+        sink.put()
+    }
+}
+
+// A generic function.
+pub mod p179 {
+    pub trait Job {
+        fn run(&self)
+            requires* { specs.ftrue };
+    }
+
+    #[total]
+    pub fn case<J: Job>(job: &J) {
+        job.run()
+    }
+}
+
+// A generic function.
+pub mod p180 {
+    pub trait Shape<const N: usize>: Clone + Drop {}
+
+    pub fn constant<S: Shape<3>>(shape: &S) {
+        shape.clone();
+    }
+
+    pub trait Lends: Clone + Drop {
+        type Item<'a>;
+    }
+
+    pub fn family<L: for<'a> Lends<Item<'a> = &'a u8>>(it: &L) {
+        it.clone();
+    }
+}
+
+// A generic function.
+pub mod p181 {
+    pub trait Job: Clone + Drop {
+        fn run(&self)
+            requires* { specs.ftrue };
+    }
+
+    pub fn case<J: Job>(job: &J) {
+        job.clone();
+    }
+}
+
+// The struct takes the part, not the whole.
+pub mod p182 {
+    pub struct View<P>(P);
+
+    pub trait Shape {
+        type Part;
+
+        fn view(&self) -> &View<Self::Part>;
+
+        fn show(&self, view: &View<Self::Part>);
+
+        final fn touch(&self) {}
+    }
+
+    pub fn calls(shape: &dyn Shape<Part = u8>) {
+        shape.view();
+    }
+
+    pub fn passes(shape: &dyn Shape<Part = u8>) {
+        shape.touch()
+    }
+}
+
+// The value is made twice, not copied.
+pub mod p183 {
+    pub trait Shape: Copy {
+        fn twin(&self) -> Self;
+    }
+
+    pub fn case(shape: &dyn Shape) {
+        let _pair = (shape.twin(), shape.twin());
+    }
+}
+
+// The callee takes the `dyn`.
+pub mod p184 {
+    pub trait Shape: Clone + Drop {
+        ghost sides: { ℕ } = { 0 };
+    }
+
+    fn twin(it: &dyn Shape) {
+        it.clone();
+    }
+
+    pub fn case(shape: &dyn Shape) {
+        twin(shape)
+    }
+}
+
+// A generic function.
+pub mod p185 {
+    pub trait Small {
+        fn get(&self) -> u8
+            ensures { result < 2 };
+    }
+
+    pub trait Source {
+        type Item: Small;
+
+        final fn read(&self, it: &Self::Item) {
+            it.get();
+        }
+    }
+
+    pub fn clauses<T: Small, S: Source<Item = T>>(source: &S, it: &T) {
+        source.read(it)
+    }
+
+    pub trait Named {
+        fn name(&self);
+    }
+
+    pub trait Hides {
+        type Item: Named;
+
+        final fn hide<'a>(&self, it: &'a Self::Item) -> &'a dyn Named {
+            it
+        }
+    }
+
+    pub fn outlasts<'a, T: Named, S: Hides<Item = T>>(source: &S, it: &'a T) -> &'a dyn Named {
+        source.hide(it)
+    }
+}
+
+// The opened value itself, not a new `dyn` of it.
+pub mod p187 {
+    pub trait Shape: Drop + 'static {
+        ghost sides: { ℕ } = { 0 };
+
+        fn twin(&self) -> Self;
+
+        fn count(&self) -> u8
+            ensures { result ≡ sides };
+    }
+
+    pub fn case(shape: &(dyn Shape + 'static)) -> u8
+        ensures { result ≡ dyn-Shape.sides }
+    {
+        shape.twin().count()
+    }
+}
+
+// Without the dead code.
+pub mod p188 {
+    pub trait Shape: Clone + Drop {}
+
+    pub fn case(shape: &dyn Shape) {
+        shape.clone();
+    }
+}

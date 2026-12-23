@@ -1,0 +1,212 @@
+//! A second try at the causes in upstream's compiler/proving/derivation/README.md at 3237c149, "When you prove by hand",
+//! whose first attempt was proved. `dN` is line N. Upstream gives these in words only,
+//! so this code is ours. The changed versions are in `../../../cases/causes`.
+
+pub struct Small {
+    pub value: u8,
+    ghost is_small: { value < 10 },
+}
+
+// The enum is matched again and overwritten while a field behind its `&mut` is still lent.
+pub mod d198 {
+    pub fn replaced<'a>(it: &mut Option<&'a mut (u8, u8)>, pair: &'a mut (u8, u8)) {
+        if let Some((first, _)) = it {
+            *it = Some(pair);
+            *first = 1;
+        }
+    }
+
+    pub fn matched(pair: &mut (u8, u8)) {
+        let mut it = Some(pair);
+        if let Some((first, _)) = it {
+            if let None = it {
+                return;
+            }
+            *first = 1;
+        }
+    }
+}
+
+// A pinned variable is overwritten.
+pub mod d200 {
+    use core::marker::PhantomPinned;
+
+    #[derive(Drop)]
+    pub struct Timer {
+        pub left: u8,
+        pub hold: PhantomPinned,
+    }
+
+    fn reset(_timer: &pin mut Timer) {}
+
+    pub fn case() {
+        let mut timer = Timer { left: 0, hold: PhantomPinned };
+        reset(&pin mut timer);
+        timer = Timer { left: 1, hold: PhantomPinned };
+        reset(&pin mut timer);
+    }
+}
+
+// Only one path returns the loan, and the other uses what was lent.
+pub mod d201 {
+    use std::marker::PhantomData;
+
+    #[derive(Drop)]
+    pub struct Fixed<'a>(&'a mut u8, PhantomData<fn(&'a u8) -> &'a u8>);
+
+    pub fn case<'a>(byte: &'a mut u8, early: bool) -> Fixed<'a> {
+        let fixed = Fixed(&mut *byte, PhantomData);
+        if early {
+            return fixed;
+        }
+        *byte = 1;
+        Fixed(byte, PhantomData)
+    }
+}
+
+// Each index of a `Vec` uses it whole.
+pub mod d215 {
+    use super::Small;
+
+    pub fn case(all: &mut Vec<Small>)
+        requires { 0 < length all.old }
+    {
+        all[0].value = 50;
+        all[0].value = 1;
+    }
+}
+
+// The reference that lent the field is overwritten, or exists on only one way into the join.
+pub mod d216 {
+    use super::Small;
+
+    pub fn overwritten<'a>(mut it: &'a mut Small, two: &'a mut Small) {
+        let field = &mut it.value;
+        it = two;
+        *field = 3;
+        it.value = 4;
+    }
+
+    pub fn joined(one: &mut Small, other: &mut u8, flag: bool) {
+        let field = if flag {
+            let all = &mut *one;
+            &mut all.value
+        } else {
+            other
+        };
+        *field = 3;
+    }
+}
+
+// One way changes a field, and the other lends the whole struct past the join.
+pub mod d217 {
+    use super::Small;
+
+    fn change(it: &mut Small) {
+        it.value = 4;
+    }
+
+    pub fn case(flag: bool) -> u8
+        ensures { result < 10 }
+    {
+        let mut one = Small { value: 0 };
+        let mut spare = Small { value: 0 };
+        let both;
+        if flag {
+            one.value = 1;
+            both = &mut spare;
+        } else {
+            both = &mut one;
+        }
+        change(both);
+        let last = one.value;
+        let Small { value: _ } = one;
+        let Small { value: _ } = spare;
+        last
+    }
+}
+
+// The array's scope ends while what is behind an element is lent.
+pub mod d211 {
+    pub fn case(one: &mut (u8, u8), two: &mut (u8, u8))
+        ensures { two.new.0 ≡ 7 }
+    {
+        let first;
+        {
+            let mut all = [one, two];
+            all[1].0 = 7;
+            first = &mut all[0].0;
+        }
+        *first = 1;
+    }
+}
+
+// One way into the join changes the struct whole, and its model forgets a field.
+pub mod d219 {
+    use core::marker::Model;
+
+    #[derive(Drop)]
+    pub struct Pair {
+        count: u8,
+        hint: u8,
+    }
+
+    impl Model for Pair {
+        ghost Value = { ℕ };
+        ghost Pair = { λ count hint. count };
+    }
+
+    pub fn case(flag: bool) -> u8
+        ensures { result ≡ 2 }
+    {
+        let mut pair = Pair { count: 1, hint: 2 };
+        pair.hint = 2;
+        if flag {
+            pair = Pair { count: 3, hint: 2 };
+            pair.hint = 2;
+        }
+        pair.hint
+    }
+}
+
+// Nothing reads the enum's field, so its invariant isn't known.
+pub mod d220 {
+    pub enum Held {
+        One(super::Small),
+        Nothing,
+    }
+
+    pub fn case(held: &Held)
+        ensures { specs.AllSmall held.now }
+    {}
+}
+
+// The `match` leaves out two variants that can't exist.
+pub mod d222 {
+    use core::convert::Infallible;
+
+    pub enum Reply {
+        Byte(u8),
+        Never(Infallible),
+        Neither(Infallible),
+    }
+
+    pub fn case(reply: Reply) -> u8 {
+        match reply {
+            Reply::Byte(byte) => byte,
+        }
+    }
+}
+
+// Only this function has the atomic, but `load` promises nothing about the value.
+pub mod d225 {
+    use core::sync::atomic::{AtomicU8, Ordering};
+
+    pub fn case() -> u8
+        ensures { result ≡ 1 }
+    {
+        let flag = AtomicU8::new(0);
+        flag.store(1, Ordering::SeqCst);
+        flag.load(Ordering::SeqCst)
+    }
+}

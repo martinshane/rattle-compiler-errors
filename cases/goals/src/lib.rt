@@ -1,0 +1,124 @@
+//! Changes that get a proof, for causes of a false goal or a missing rule in "When you prove by hand" of upstream's
+//! compiler/proving/derivation/README.md at 3237c149. `dN` is line N. The refused versions, which are ours, are in
+//! `../../../refused/goals_refused`.
+
+// A reference to the part.
+pub mod d197 {
+    pub fn case(pair: &mut (u8, u8)) -> u8
+        ensures { result ≡ pair.old.1 }
+    {
+        let part = &pair.1;
+        *part
+    }
+}
+
+// The loan is used before the element is overwritten.
+pub mod d199 {
+    pub fn case(one: &mut (u8, u8), two: &mut (u8, u8), three: &mut (u8, u8)) {
+        let mut all = [one, two];
+        let first = &mut all[0].0;
+        *first = 1;
+        all[1] = three;
+    }
+}
+
+// The reference is moved out of the recursive value.
+pub mod d210 {
+    #[derive(Drop)]
+    pub struct Chain<'a> {
+        pub byte: &'a mut u8,
+        pub next: Option<Box<Chain<'a>>>,
+    }
+
+    pub fn case(byte: &mut u8)
+        ensures { byte.new ≡ 1 }
+    {
+        let chain = Chain { byte, next: None };
+        let byte = chain.byte;
+        *byte = 1;
+    }
+}
+
+// The body uses `self`.
+pub mod d213 {
+    #[derive(Drop)]
+    pub struct Task<'a> {
+        byte: &'a mut u8,
+    }
+
+    impl Task<'_> {
+        pub fn case(pin self)
+            ensures { self.byte.new ≡ self.byte.old }
+        {
+            let _left = *self.byte;
+        }
+    }
+}
+
+// The body changes a copy.
+pub mod d218 {
+    pub struct Small {
+        value: u8,
+        ghost is_small: { value < 10 },
+    }
+
+    impl Drop for Small {
+        fn drop(&mut self) {
+            let mut value = self.value;
+            value = 50;
+            let _last = value;
+        }
+    }
+}
+
+// The value is built after the branches join. Changing just `count` in a branch isn't enough.
+// The same variable is tested again, not a copy.
+pub mod d221 {
+    use core::marker::Model;
+
+    #[derive(Clone, Copy)]
+    pub enum Level {
+        Low,
+        Middle,
+        High,
+    }
+
+    impl Model for Level {
+        ghost Value = { Bool };
+        ghost Low = { false };
+        ghost Middle = { false };
+        ghost High = { true };
+    }
+
+    pub fn case(level: Level) -> u8
+        ensures { result ≡ 1 }
+    {
+        match level {
+            Level::Low => match level {
+                Level::Low => 1,
+                _ => 2,
+            },
+            _ => 1,
+        }
+    }
+}
+
+// The fact is a premise: whoever ends the result knows it.
+pub mod d223 {
+    pub fn case(byte: &mut u8) -> &mut u8
+        ensures { result.new < 256 → byte.new < 256 }
+    {
+        byte
+    }
+}
+
+// A checked sum. For bytes the plain one is proved.
+pub mod d224 {
+    pub fn case(all: &[(u8, u8)]) -> Option<usize> {
+        all.len().checked_add(all.len())
+    }
+
+    pub fn bytes(all: &[u8]) -> usize {
+        all.len() + all.len()
+    }
+}

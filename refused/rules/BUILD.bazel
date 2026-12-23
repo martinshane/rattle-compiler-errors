@@ -1,0 +1,12 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+[
+    rattle_library(
+        name = src.removeprefix("src/").removesuffix(".rt"),
+        srcs = [src],
+        root = src,
+        const_eval = True,
+        deps = ["@rattle//library/std"],
+    )
+    for src in glob(["src/*.rt"])
+]

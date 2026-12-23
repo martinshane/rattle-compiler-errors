@@ -1,0 +1,16 @@
+pub trait Score {
+    ghost value: { Self → ℕ };
+
+    fn score(&self) -> u8
+        ensures { result ≡ value self.now };
+}
+
+pub struct Card {
+    pub rank: u8,
+}
+
+impl Score for Card {
+    fn score(&self) -> u8 {
+        self.rank
+    }
+}

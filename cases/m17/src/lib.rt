@@ -1,0 +1,6 @@
+pub fn first(pair: (u8, u8)) -> u8
+    ensures { result ≡ pair.0 }
+{
+    let (x, _) = pair;
+    x
+}

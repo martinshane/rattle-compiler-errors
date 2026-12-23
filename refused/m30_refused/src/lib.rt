@@ -1,0 +1,7 @@
+ghost { from Rattle.m30_refused.specs use * };
+
+pub fn small() -> u8
+    ensures { IsSmall result }
+{
+    7
+}

@@ -1,0 +1,2 @@
+pub same {𝓁} : {A : Type 𝓁} → A → A
+same {𝓁} {A} x = x

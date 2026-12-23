@@ -1,0 +1,244 @@
+//! What to write instead: one module for each limit in "Constants and statics" of upstream's
+//! compiler/proving/proof-terms/README.md at 3237c149. Each module is upstream's own refused
+//! case (tests/unsupported/data/src/statics.rt and dyns/src/constants.rt, Apache-2.0,
+//! Anthropic PBC) with a small change that gets a proof. `pN` is the README's line N.
+//! P155 has none: its values aren't ones of their types.
+
+pub struct Token(u8);
+
+unsafe impl core::marker::Owns for Token {
+    ghost Value = { Unit };
+    ghost decode = { λ _ _. tt };
+    ghost definition = { specs.owns_nothing };
+}
+
+// A `LazyLock`, or `None` at first.
+pub mod p148 {
+    use std::sync::{LazyLock, Mutex};
+
+    static BOTH: LazyLock<(&str, Vec<u8>)> = LazyLock::new(|| ("name", Vec::new()));
+    static CELL: Mutex<Option<&u8>> = Mutex::new(None);
+
+    pub fn case() {
+        let _both = &BOTH;
+        let _cell = &CELL;
+    }
+}
+
+// The value written out.
+pub mod p149 {
+    use core::sync::atomic::AtomicU32;
+
+    pub const ZERO: Option<AtomicU32> = Some(AtomicU32::new(0));
+}
+
+// `array::from_fn`.
+pub mod p150 {
+    use core::array;
+
+    pub fn vecs() -> [Vec<u8>; 4] {
+        array::from_fn(|_| Vec::new())
+    }
+
+    pub fn rows() -> [[Vec<u8>; 2]; 4] {
+        array::from_fn(|_| [Vec::new(), Vec::new()])
+    }
+}
+
+// A closure that calls the function; a `u64` where the signature had a `usize`.
+pub mod p151 {
+    use std::sync::LazyLock;
+
+    fn ignore<T>() {}
+
+    static CODE: fn() = || ignore::<usize>();
+    static SIZES: LazyLock<Vec<usize>> = LazyLock::new(|| Vec::new());
+    static LENGTH: &(dyn Fn(&str) -> u64 + Sync) = &|text| text.len() as u64;
+
+    pub fn case() {
+        let _code = &CODE;
+        let _sizes = &SIZES;
+        let _length = &LENGTH;
+    }
+}
+
+// The `dyn` at a type that isn't in the list.
+pub mod p151_dyn {
+    pub struct Wrapped<T>(T);
+
+    pub trait Empty {
+        fn nothing(&self);
+    }
+
+    impl<T> Empty for Wrapped<T> {
+        fn nothing(&self) {}
+    }
+
+    static VALUE: &(dyn Empty + Sync) = &Wrapped(1u64);
+
+    pub fn case() {
+        let _value = &VALUE;
+    }
+}
+
+// A function that makes the pointer.
+pub mod p152 {
+    pub const fn null() -> *const u8 {
+        core::ptr::null()
+    }
+}
+
+// The other crate reads its own statics.
+pub mod p153 {
+    pub fn code() {
+        below::call_code()
+    }
+
+    pub fn table() -> u8 {
+        below::table(0)
+    }
+}
+
+// A function that returns the reference.
+pub mod p154 {
+    use core::sync::atomic::AtomicU32;
+
+    static COUNT: AtomicU32 = AtomicU32::new(0);
+
+    pub fn value() -> &'static AtomicU32 {
+        &COUNT
+    }
+}
+
+// An index in place of the pointer to itself; a function in place of the pointer to a part.
+pub mod p156 {
+    pub struct Ring {
+        pub next: u8,
+    }
+
+    static RING: [Ring; 1] = [Ring { next: 0 }];
+    static PAIR: (u8, u8) = (1, 2);
+
+    pub fn ring() {
+        let _ring = &RING;
+    }
+
+    pub fn part() -> &'static u8 {
+        &PAIR.1
+    }
+}
+
+// A function that calls the other crate's.
+pub mod p157 {
+    pub fn text() -> &'static str {
+        below::name()
+    }
+}
+
+// A `LazyLock`.
+pub mod p158 {
+    use std::sync::{LazyLock, Mutex};
+
+    static VALUE: LazyLock<below::HoldsPrivate> = LazyLock::new(|| below::holds_private());
+    static CELL: LazyLock<Mutex<below::HoldsPrivate>> =
+        LazyLock::new(|| Mutex::new(below::holds_private()));
+    static REFERENCE: LazyLock<below::HoldsReference> =
+        LazyLock::new(|| below::holds_reference(&1));
+    static DIGIT: LazyLock<below::HoldsDigit> = LazyLock::new(|| below::holds_digit());
+
+    pub fn case() {
+        let _value = &VALUE;
+        let _cell = &CELL;
+        let _reference = &REFERENCE;
+        let _digit = &DIGIT;
+    }
+}
+
+// Two tables, each within the limit.
+pub mod p159 {
+    static LOW: [u8; 65_536] = {
+        let mut table = [0; 65_536];
+        table[1] = 1;
+        table
+    };
+    static HIGH: [u8; 1] = [0];
+    static PAIRS_LOW: [(u8, u8); 10_000] = {
+        let mut table = [(0, 0); 10_000];
+        table[1] = (1, 1);
+        table
+    };
+    static PAIRS_HIGH: [(u8, u8); 1] = [(0, 0)];
+
+    pub fn case() {
+        let _tables = (&LOW, &HIGH, &PAIRS_LOW, &PAIRS_HIGH);
+    }
+}
+
+// A `LazyLock`.
+pub mod p160 {
+    use std::sync::LazyLock;
+
+    pub enum List {
+        Empty,
+        More(Box<List>),
+    }
+
+    pub struct Counted {
+        count: u8,
+        list: List,
+        ghost is_small: { count < 10 },
+    }
+
+    static VALUE: LazyLock<Counted> = LazyLock::new(|| Counted {
+        count: 0,
+        list: List::Empty,
+    });
+
+    pub fn case() {
+        let _value = &VALUE;
+    }
+}
+
+// `None` at first. (A `LazyLock` moves the problem: making a `Token` needs a proof by hand.)
+pub mod p161 {
+    use std::sync::Mutex;
+
+    static CELL: Mutex<Option<crate::Token>> = Mutex::new(None);
+
+    pub fn case() {
+        let _cell = &CELL;
+    }
+}
+
+// An `i64`.
+pub mod p162 {
+    static VALUE: i64 = 3_000_000_000;
+
+    pub fn case() {
+        let _value = &VALUE;
+    }
+}
+
+// A function in place of the constant.
+pub mod p163 {
+    pub trait Job {
+        fn run(&self)
+            requires* { specs.ftrue };
+    }
+
+    pub trait Vacant<T> {
+        fn none() -> Option<T>;
+    }
+
+    impl Vacant<&'static dyn Job> for u8 {
+        fn none() -> Option<&'static dyn Job> {
+            None
+        }
+    }
+
+    fn takes_vacant<V: Vacant<&'static dyn Job>>() {}
+
+    pub fn case() {
+        takes_vacant::<u8>();
+    }
+}

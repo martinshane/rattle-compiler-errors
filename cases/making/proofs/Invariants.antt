@@ -1,0 +1,6 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+use Rattle.making.crate.given as given
+
+abbrev pub p207-case {𝓁} : (generics : _) → given.p207-case-given {𝓁} generics
+p207-case _ = record { put-ghosts = record { count = 0 } }

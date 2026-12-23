@@ -1,0 +1,157 @@
+//! What to write instead of the five forms for which the compiler reports "compiler bug" (upstream's
+//! compiler/proving/proof-terms/README.md at 3237c149, lines 378-382). `bN` is line N. The refused versions are in
+//! `../../../refused/bugs_refused`.
+
+// The holder is dropped first.
+pub mod b378 {
+    pub fn case() -> u8 {
+        let mut count = 0u8;
+        let mut held = Vec::new();
+        held.push(|| count = 1);
+        drop(held);
+        count = 2;
+        count
+    }
+
+    pub fn boxed() -> u8 {
+        let mut count = 0u8;
+        let mut held = Box::new(|| count = 1);
+        held();
+        drop(held);
+        let seen = count;
+        seen
+    }
+}
+
+// `Key<'b>` mentions `'b`.
+pub mod b379 {
+    pub trait Keep<'b, G> {
+        fn keep(&self, from: &'b u8) -> &'b u8;
+    }
+
+    pub trait Group {
+        type Key<'b>: Drop;
+    }
+
+    pub struct Plain;
+
+    #[derive(Drop)]
+    pub struct Tied<'b>(u8, std::marker::PhantomData<&'b u8>);
+
+    impl Group for Plain {
+        type Key<'b> = Tied<'b>;
+    }
+
+    impl<'b> Keep<'b, Plain> for Tied<'b> {
+        fn keep(&self, from: &'b u8) -> &'b u8 {
+            from
+        }
+    }
+
+    fn needs<G: Group>()
+    where
+        for<'b> G::Key<'b>: Keep<'b, G>,
+    {}
+
+    pub fn case() {
+        needs::<Plain>()
+    }
+}
+
+// The block is written in the closure.
+pub mod b380 {
+    use std::future::Future;
+
+    fn run<F: Future<Output = ()> + Drop, W: FnOnce() -> F + Drop>(work: W) -> F
+        requires { W-FnOnce.pre work tt }
+    {
+        work()
+    }
+
+    async fn nothing() {}
+
+    pub fn plain() {
+        let _it = run(|| async {});
+    }
+
+    pub fn helper<T: Drop>(_: T) {
+        plain()
+    }
+
+    pub fn by_async_fn<T: Drop>(_: T) {
+        let _it = run(|| nothing());
+    }
+
+    pub fn uses<T: Drop + 'static>(item: T) {
+        let _it = run(move || async move { drop(item) });
+    }
+
+    pub fn returned<T: Drop + 'static>(item: T) -> impl Future<Output = ()> + Drop {
+        run(move || async move { drop(item) })
+    }
+
+    pub fn captured_plain() {
+        let block = async {};
+        let _it = run(move || block);
+    }
+}
+
+// A generic function makes the call.
+pub mod b381 {
+    pub trait Get {
+        fn get(&self) -> &u8;
+    }
+
+    impl Get for &u8 {
+        fn get(&self) -> &u8 {
+            *self
+        }
+    }
+
+    pub trait Lock {
+        type Guard<'a>: Get + Drop
+        where
+            Self: 'a;
+
+        fn lock(&self) -> Self::Guard<'_>;
+    }
+
+    pub trait Src {
+        fn read(&self) -> impl std::future::Future<Output = u8> + Drop;
+    }
+
+    pub struct W<L>(pub L);
+
+    impl Lock for u8 {
+        type Guard<'a> = &'a u8;
+
+        fn lock(&self) -> &u8 {
+            self
+        }
+    }
+
+    impl<L: Lock> Src for W<L> {
+        async fn read(&self) -> u8 {
+            *self.0.lock().get()
+        }
+    }
+
+    async fn pass<S: Src>(it: &S) -> u8 {
+        it.read().await
+    }
+
+    async fn generic<L: Lock>(it: &W<L>) -> u8 {
+        pass(it).await
+    }
+
+    pub async fn case(it: &W<u8>) -> u8 {
+        generic(it).await
+    }
+}
+
+// `lender` copies every `Each<T>` whose `T` is `Copy`.
+pub mod b382 {
+    pub fn case(it: &lender::Each<lender::P>) -> lender::Each<lender::P> {
+        *it
+    }
+}

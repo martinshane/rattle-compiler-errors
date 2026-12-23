@@ -1,0 +1,7 @@
+from RattleGenerated.Prelude use ℕ
+
+same {𝓁} : {A : Type 𝓁} → A → A
+same x = x
+
+pub three : ℕ
+three = same {ℕ} 3

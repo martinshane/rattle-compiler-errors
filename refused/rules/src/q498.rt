@@ -1,0 +1,14 @@
+//! Line 498 of upstream's docs/REFERENCE.md at 3237c149; our code.
+use std::rc::Rc;
+fn send<T: Send + Drop>(_value: T) {}
+async fn pause() {}
+async fn work() -> u8 {
+    let shared = Rc::new(1u8);
+    let byte = *shared;
+    drop(shared);
+    pause().await;
+    byte
+}
+pub fn case() {
+    send(work())
+}

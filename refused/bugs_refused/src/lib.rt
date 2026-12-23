@@ -1,0 +1,139 @@
+//! The five known forms for which the compiler reports "compiler bug" (upstream's
+//! compiler/proving/proof-terms/README.md at 3237c149, lines 378-382). Upstream gives them in words only, so this code
+//! is ours. Each should be refused. `../../../cases/bugs` has the changed versions.
+
+// A variable is used while a `Vec` holds a closure that borrowed it mutably.
+pub mod b378 {
+    pub fn case() -> u8 {
+        let mut count = 0u8;
+        let mut held = Vec::new();
+        held.push(|| count = 1);
+        count = 2;
+        count
+    }
+
+    pub fn boxed() -> u8 {
+        let mut count = 0u8;
+        let mut held = Box::new(|| count = 1);
+        held();
+        let seen = count;
+        seen
+    }
+}
+
+pub mod b379 {
+    pub trait Keep<'b, G> {
+        fn keep(&self, from: &'b u8) -> &'b u8;
+    }
+
+    pub trait Group {
+        type Key<'b>: Drop;
+    }
+
+    pub struct Plain;
+
+    impl Group for Plain {
+        type Key<'b> = u8;
+    }
+
+    impl<'b> Keep<'b, Plain> for u8 {
+        fn keep(&self, from: &'b u8) -> &'b u8 {
+            from
+        }
+    }
+
+    fn needs<G: Group>()
+    where
+        for<'b> G::Key<'b>: Keep<'b, G>,
+    {}
+
+    pub fn case() {
+        needs::<Plain>()
+    }
+}
+
+pub mod b380 {
+    use std::future::Future;
+
+    fn run<F: Future<Output = ()> + Drop, W: FnOnce() -> F + Drop>(work: W) -> F
+        requires { W-FnOnce.pre work tt }
+    {
+        work()
+    }
+
+    pub fn case<T: Drop>(_: T) {
+        let block = async {};
+        let _it = run(move || block);
+    }
+
+    // Upstream's advice is to write the block inside the closure. These three do, and are still refused.
+    pub fn inside<T: Drop>(_: T) {
+        let _it = run(|| async {});
+    }
+
+    pub fn direct<T: Drop>(_: T) {
+        let make = || async {};
+        let _it = make();
+    }
+
+    pub fn moved<T: Drop>(_: T) {
+        let byte = 1u8;
+        let make = move || async move { byte };
+        let _it = make();
+    }
+}
+
+pub mod b381 {
+    pub trait Get {
+        fn get(&self) -> &u8;
+    }
+
+    impl Get for &u8 {
+        fn get(&self) -> &u8 {
+            *self
+        }
+    }
+
+    pub trait Lock {
+        type Guard<'a>: Get + Drop
+        where
+            Self: 'a;
+
+        fn lock(&self) -> Self::Guard<'_>;
+    }
+
+    pub trait Src {
+        fn read(&self) -> impl std::future::Future<Output = u8> + Drop;
+    }
+
+    pub struct W<L>(pub L);
+
+    impl Lock for u8 {
+        type Guard<'a> = &'a u8;
+
+        fn lock(&self) -> &u8 {
+            self
+        }
+    }
+
+    impl<L: Lock> Src for W<L> {
+        async fn read(&self) -> u8 {
+            *self.0.lock().get()
+        }
+    }
+
+    async fn pass<S: Src>(it: &S) -> u8 {
+        it.read().await
+    }
+
+    pub async fn case(it: &W<u8>) -> u8 {
+        pass(it).await
+    }
+}
+
+// `lender` copies `One<P>` and not every `One<T>`, and the field is private.
+pub mod b382 {
+    pub fn case(it: &lender::One<lender::P>) -> lender::One<lender::P> {
+        *it
+    }
+}

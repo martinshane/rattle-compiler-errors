@@ -1,0 +1,5 @@
+from RattleGenerated.Prelude use ℕ, ◌≡◌
+from std.Path use refl
+
+pub zero_is_zero : ◌≡◌ {A = ℕ} 0 0
+zero_is_zero = refl

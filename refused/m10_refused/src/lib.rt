@@ -1,0 +1,2 @@
+//! The case is in specs/.
+pub fn unused() {}

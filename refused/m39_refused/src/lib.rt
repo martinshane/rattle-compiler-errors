@@ -1,0 +1,5 @@
+pub fn main() -> u8
+    ensures io { specs.Own (λ calls. calls ≡ []) io.log }
+{
+    0
+}

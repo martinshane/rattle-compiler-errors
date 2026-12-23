@@ -1,0 +1,8 @@
+//! Line 500 of upstream's docs/REFERENCE.md at 3237c149; our code.
+fn number() -> impl Drop {
+    1u8
+}
+fn free<T: Unpin + Drop>(_value: T) {}
+pub fn case() {
+    free(number())
+}

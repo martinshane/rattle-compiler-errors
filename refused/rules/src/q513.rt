@@ -1,0 +1,18 @@
+//! Line 513 of upstream's docs/REFERENCE.md at 3237c149; our code.
+pub trait Fill<X> {
+    fn fill(&self) -> X;
+}
+impl Fill<u8> for u16 {
+    fn fill(&self) -> u8 {
+        1
+    }
+}
+fn call<F: Fill<X>, X>(it: &F) -> X {
+    it.fill()
+}
+pub fn case<T: Drop>(it: &u16)
+where
+    u16: Fill<T>,
+{
+    let _value = call(it);
+}

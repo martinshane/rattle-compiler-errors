@@ -1,0 +1,4 @@
+pub from Rattle.m05_refused.types use Kind, Both as Raw
+
+abbrev pub start : Kind
+start = Raw 0 1

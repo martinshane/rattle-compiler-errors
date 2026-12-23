@@ -1,0 +1,7 @@
+pub fn next(n: u8) -> u8
+    requires { n < 9 }
+    ensures bound { result < 10 }
+    ensures bound { n < result }
+{
+    n + 1
+}

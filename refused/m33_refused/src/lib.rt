@@ -1,0 +1,5 @@
+pub fn keep(result: u8) -> u8
+    ensures { result < 256 }
+{
+    result
+}

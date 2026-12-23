@@ -1,0 +1,10 @@
+pub struct Node {
+    pub n: u8,
+    pub next: Option<Box<Node>>,
+}
+
+pub fn head(node: &Node) -> u8
+    ensures { result ≡ node.now.n }
+{
+    node.n
+}

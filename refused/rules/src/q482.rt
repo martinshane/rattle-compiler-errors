@@ -1,0 +1,7 @@
+//! Line 482 of upstream's docs/REFERENCE.md at 3237c149; our code.
+pub struct Point(pub u8, pub u8);
+impl PartialEq for Point {
+    fn eq(&self, other: &Point) -> bool {
+        self.0 == other.0
+    }
+}

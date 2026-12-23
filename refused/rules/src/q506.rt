@@ -1,0 +1,7 @@
+//! Line 506 of upstream's docs/REFERENCE.md at 3237c149; our code.
+pub async fn f() {}
+pub mod f {
+    pub fn future() -> u8 {
+        1
+    }
+}

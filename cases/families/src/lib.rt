@@ -1,0 +1,387 @@
+//! What to write instead: one module for each limit in "Generic associated types" of upstream's
+//! compiler/proving/proof-terms/README.md at 3237c149. Each module is upstream's own refused case
+//! (tests/unsupported/bounds/src/families.rt and early/src/unstated.rt, Apache-2.0, Anthropic PBC)
+//! with a small change that gets a proof. `pN` is the README's line N.
+
+pub trait Run {
+    fn run(&self);
+}
+
+pub trait Family {
+    type Of<X>;
+
+    fn wrap<X>(it: X) -> Self::Of<X>;
+}
+
+pub trait Lend {
+    type Item<'a>;
+}
+
+pub trait Runners {
+    type Of<X>: Run;
+}
+
+// The call is made without a closure; the function takes the type itself, not an impl that gives it.
+pub mod p314 {
+    use super::Family;
+
+    pub fn closure_result<F: Family>() -> F::Of<u8> {
+        F::wrap(0)
+    }
+
+    fn apply<T>(_: &T) {}
+
+    pub fn given_type<F: Family>(it: &F::Of<u8>) {
+        apply(it)
+    }
+}
+
+// The method isn't generic.
+pub mod p315 {
+    pub trait Visit {
+        fn visit(&self, visitor: &u8);
+    }
+
+    pub trait Family {
+        type Of<X>: Visit;
+    }
+
+    pub fn case<F: Family>(it: &F::Of<u8>) {
+        it.visit(&1u8)
+    }
+}
+
+// `T: 'static`.
+pub mod p316 {
+    use crate::Run;
+
+    pub trait Lend<T> {
+        type Item<'a>: Run + Drop;
+
+        fn lend(it: &u8) -> Self::Item<'_>;
+    }
+
+    pub fn case<'a, T: 'static, L: Lend<T> + 'a>() -> Box<dyn Fn() + Drop + 'a> {
+        Box::new(|| L::lend(&1).run())
+    }
+}
+
+// An `impl Trait`.
+pub mod p317 {
+    pub trait Lend {
+        type Item<'a>: crate::Run + Drop + 'a;
+    }
+
+    pub fn case<'a, L: Lend>(it: L::Item<'a>) -> impl crate::Run + Drop + 'a {
+        it
+    }
+}
+
+// A type parameter for the closure.
+pub mod p318 {
+    use core::marker::Unconditional;
+
+    pub fn case<'a, L: super::Lend, W: Fn(L::Item<'a>) + Unconditional + Drop>(it: L::Item<'a>, work: W) {
+        work(it)
+    }
+}
+
+// The impl wraps the type itself, not a bound's.
+pub mod p319 {
+    pub trait Family {
+        type Of<X>;
+    }
+
+    impl Family for u8 {
+        type Of<X> = Option<X>;
+    }
+
+    fn apply<F: Family>() {}
+
+    pub fn case() {
+        apply::<u8>()
+    }
+}
+
+// `T: 'static`.
+pub mod p320 {
+    pub trait Lend {
+        type Item<'a>: Drop
+        where
+            Self: 'a;
+    }
+
+    pub struct View<'a, T>(&'a T);
+
+    impl<T> Drop for View<'_, T> {
+        fn drop(&mut self) {}
+    }
+
+    impl<T> Lend for Option<T> {
+        type Item<'a> = View<'a, T>
+        where
+            Self: 'a;
+    }
+
+    fn take<L: Lend>(_: &L) {}
+
+    pub fn case<T: 'static>(it: &Option<T>) {
+        take(it)
+    }
+}
+
+// `L: 'static`.
+pub mod p321 {
+    use crate::Run;
+
+    pub trait Lend {
+        type Item<'a>: Run + Drop
+        where
+            Self: 'a;
+    }
+
+    pub trait Each: Lend {
+        fn each<F: FnOnce(Self::Item<'_>) + Unconditional>(&self, work: F);
+    }
+
+    pub fn case<L: Each + 'static>(it: &L) {
+        it.each(|item| item.run())
+    }
+}
+
+// `L: 'static`.
+pub mod p322 {
+    use super::p321::Lend;
+    use crate::Run;
+
+    pub trait Take<T> {
+        fn take(&self, it: T);
+    }
+
+    impl<T: Run + Drop> Take<T> for u8 {
+        fn take(&self, it: T) {
+            it.run()
+        }
+    }
+
+    fn each<L: Lend, F>(_: &F)
+    where
+        for<'a> F: Take<L::Item<'a>>,
+    {}
+
+    pub fn case<L: Lend + 'static>() {
+        each::<L, u8>(&0)
+    }
+}
+
+// `L: 'static`.
+pub mod p323 {
+    use super::p321::Lend;
+
+    pub trait At<'a, L: Lend + 'static> {
+        fn case(_: L::Item<'a>) {}
+    }
+}
+
+// The type declares the bound.
+pub mod p324 {
+    use crate::Run;
+
+    fn run<L: Lend>(_: &L) {}
+
+    pub trait Lend {
+        type Item<'a>: Run;
+
+        fn name(&self) -> &u8;
+
+        fn case(&self) {
+            run(self)
+        }
+    }
+}
+
+// The bound doesn't fix the type.
+pub mod p325 {
+    pub trait Get {
+        fn get(&self) -> &u8;
+    }
+
+    impl Get for &u8 {
+        fn get(&self) -> &u8 {
+            *self
+        }
+    }
+
+    pub trait Lend {
+        type Item<'a>: Get;
+    }
+
+    impl Lend for u8 {
+        type Item<'a> = &'a u8;
+    }
+
+    fn apply<L: Lend>() {}
+
+    pub fn case() {
+        apply::<u8>()
+    }
+}
+
+// The method returns the value.
+pub mod p327 {
+    pub trait Peek {
+        fn peek(&self) -> u8;
+    }
+
+    impl<X> Peek for (u8, X) {
+        fn peek(&self) -> u8 {
+            self.0
+        }
+    }
+
+    pub trait Keys {
+        type Of<X>: Peek;
+    }
+
+    impl Keys for u8 {
+        type Of<X> = (u8, X);
+    }
+
+    fn apply<K: Keys>(it: &K::Of<u8>) -> u8 {
+        it.peek()
+    }
+
+    pub fn case(it: &(u8, u8)) -> u8 {
+        apply::<u8>(it)
+    }
+}
+
+// The function takes the type itself.
+pub mod p328 {
+    use crate::Run;
+
+    fn run<T: Run>(it: &T) {
+        it.run()
+    }
+
+    pub fn case<T: Run>(it: &T) {
+        run(it)
+    }
+}
+
+// The impl is for the type at hand, so it needs no bound.
+pub mod p329 {
+    use super::Runners;
+    use crate::Run;
+
+    fn run<F: Runners>(it: &F::Of<u8>) {
+        it.run()
+    }
+
+    pub trait Take<T> {
+        fn take(it: T);
+    }
+
+    impl<'a> Take<&'a u8> for u8 {
+        fn take(_: &'a u8) {}
+    }
+
+    impl crate::Run for Option<u8> {
+        fn run(&self) {
+            <u8 as Take<&u8>>::take(&0)
+        }
+    }
+
+    impl Runners for u8 {
+        type Of<X> = Option<u8>;
+    }
+
+    pub fn case(it: &Option<u8>) {
+        run::<u8>(it)
+    }
+}
+
+// The type declares the bound.
+pub mod p330 {
+    use crate::Run;
+
+    pub trait Lend {
+        type Item<'a>: Run;
+
+        fn run_all(&self);
+    }
+
+    pub fn case<L: Lend>(it: &L) {
+        it.run_all()
+    }
+}
+
+// The same.
+pub mod p331 {
+    use super::p330::Lend;
+    use crate::Run;
+
+    pub struct Lent<'a>(pub &'a u8);
+
+    impl Run for Lent<'_> {
+        fn run(&self) {}
+    }
+
+    impl Lend for u8 {
+        type Item<'a> = Lent<'a>;
+
+        fn run_all(&self) {}
+    }
+
+    fn keep<L: Lend>(_: &L) {}
+
+    pub fn case() {
+        keep(&1u8)
+    }
+}
+
+
+// The function takes the type itself.
+pub mod p332 {
+    #[total]
+    pub fn case<T: crate::Run>(it: &T) {
+        it.run()
+    }
+}
+
+// The function is generic in the inner type.
+pub mod p333 {
+    use super::Runners;
+    use crate::Run;
+
+    pub fn case<F: Runners, T>(it: F::Of<T>) -> F::Of<T> {
+        it.run();
+        it
+    }
+}
+
+// One lifetime, which the function picks.
+pub mod p334 {
+    use super::{Family, Lend};
+
+    pub fn case<'a, F: Family, L: Lend>(_: fn(F::Of<(&'a u8, L::Item<'a>)>)) {}
+}
+
+// Only the bound that the trait declares.
+pub mod p335 {
+    pub trait Key {
+        ghost key: { Self → ℕ };
+    }
+
+    pub trait Fine: Key {}
+
+    pub trait Family {
+        type Of<T>: Fine;
+    }
+
+    fn both<T: Key + Fine>(_: &T) {}
+
+    pub fn case<F: Family>(it: &F::Of<u8>) {
+        both(it)
+    }
+}

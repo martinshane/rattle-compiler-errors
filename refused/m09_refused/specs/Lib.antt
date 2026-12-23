@@ -1,0 +1,4 @@
+from RattleGenerated.Prelude use List, ℕ
+
+pub word : List ℕ
+word = [ 111, 107 ]

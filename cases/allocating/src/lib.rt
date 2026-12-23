@@ -1,0 +1,19 @@
+//! What to write instead, for the allocator limits in "Thread locals" of upstream's
+//! compiler/proving/proof-terms/README.md at 3237c149. Each module is upstream's own refused case
+//! (tests/unsupported/data/src/thread_locals.rt and calls/src/allocators.rt, Apache-2.0, Anthropic PBC) with a small
+//! change that gets a proof. `pN` is the README's line N.
+
+// An allocator that doesn't call `Global`, here std's own `Heap`. The macro writes the four functions, which is also
+// what P273 asks for.
+pub mod p272 {
+    #[global_allocator]
+    static HEAP: std::alloc::Heap = std::alloc::Heap;
+}
+
+// The declaration in `below` asks for the allocator to be alive.
+pub mod p274 {
+    #[unsafe(defines(below::alive::ends))]
+    fn ends() {
+        drop(vec![1u8]);
+    }
+}
